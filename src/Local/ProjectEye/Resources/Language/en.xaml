@@ -89,6 +89,14 @@
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 disables confirmation; 1 confirms every skip; 2 confirms from the second consecutive skip (up to 10)</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> consecutive skip (0 off)</sys:String>
     <sys:String x:Key="Lang_SkipConfirmationTitle">Confirm skipping again?</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThreshold">Auto short break after skips</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThresholdHint">0 disables it; 4 means the 4th consecutive skip starts a half-length short break instead (minimum 10 seconds)</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThresholdUnit"> consecutive skip (0 off)</sys:String>
+    <sys:String x:Key="Lang_AutoShortRestNotice">Repeated skips detected. Starting a {0}s short break</sys:String>
+    <sys:String x:Key="Lang_TodayProgressShort">Today {0} done, {1} skip</sys:String>
+    <sys:String x:Key="Lang_FollowSystemTheme">Follow Windows system theme</sys:String>
+    <sys:String x:Key="Lang_AddMeetingPresets">Meeting presets</sys:String>
+    <sys:String x:Key="Lang_MeetingPresetsAdded">Added {0} meeting app process(es)</sys:String>
     <sys:String x:Key="Lang_SkipConfirmationMessage">Today you completed {0} breaks and skipped {1}. Repeated skips can make the reminder ineffective. Skip anyway?</sys:String>
     <sys:String x:Key="Lang_ReminderFeedback">Today: {0} breaks completed, {1} skipped</sys:String>
     <sys:String x:Key="Lang_ConfirmBeforeEndingRest">Wait for confirmation before starting the next round after a break</sys:String>

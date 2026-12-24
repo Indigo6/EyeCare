@@ -117,6 +117,11 @@
     <Compile Include="Core\Service\IService.cs" />
     <Compile Include="Core\Service\KeyboardShortcutsService.cs" />
     <Compile Include="Core\Service\MainService.cs" />
+    <Compile Include="Core\Service\WorkStateTracker.cs" />
+    <Compile Include="Core\Service\SkipPolicy.cs" />
+    <Compile Include="Core\Service\IdleDetector.cs" />
+    <Compile Include="Core\Service\RestTipProvider.cs" />
+    <Compile Include="Core\Service\StreakCalculator.cs" />
     <Compile Include="Core\Service\NotificationService.cs" />
     <Compile Include="Core\Service\PreAlertService.cs" />
     <Compile Include="Core\Service\RestService.cs" />

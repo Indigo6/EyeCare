@@ -52,6 +52,10 @@ namespace ProjectEye.Core.Models.Options
         public bool IsPreAlertSound { get; set; } = true;
 
         /// <summary>
+        /// 是否跟随 Windows 系统深浅色
+        /// </summary>
+        public bool IsFollowSystemTheme { get; set; } = false;
+        /// <summary>
         /// 是否启用自动切换深色主题
         /// </summary>
         public bool IsAutoDarkMode { get; set; } = false;

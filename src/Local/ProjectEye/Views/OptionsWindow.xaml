@@ -335,6 +335,7 @@
                                              Style="{DynamicResource basic}"/>
                         </Grid>
 
+                        <ui:Toggle Text="{DynamicResource Lang_FollowSystemTheme}" IsChecked="{Binding Model.Data.Style.IsFollowSystemTheme,Mode=TwoWay}" Cursor="Hand" Margin="0,10,0,0" />
                         <ui:Toggle Text="{DynamicResource Lang_Switchtodarkthemeautomatically}" IsChecked="{Binding Model.IsAutoDark}" Cursor="Hand" Margin="0,10,0,0" />
                         <Grid Margin="0,10,0,0" Visibility="{Binding Model.AutoDarkConfigVisibility}">
                             <!--自动切换深色模式配置-->
@@ -566,6 +567,31 @@
                                 <Run Text="{DynamicResource Lang_ConsecutiveSkipThresholdUnit}"/>
                             </TextBlock>
                         </Grid>
+                        <Grid Margin="0,20,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Margin="0,0,10,0"
+                                       VerticalAlignment="Center"
+                                       Text="{DynamicResource Lang_AutoRestSkipThreshold}"/>
+                            <Slider Grid.Column="1"
+                                    Minimum="0"
+                                    Maximum="10"
+                                    SmallChange="1"
+                                    IsSnapToTickEnabled="True"
+                                    TickFrequency="1"
+                                    Value="{Binding Model.Data.Behavior.AutoRestSkipThreshold}"
+                                    ToolTip="{DynamicResource Lang_AutoRestSkipThresholdHint}"/>
+                            <TextBlock Grid.Column="2"
+                                       Margin="10,0,0,0"
+                                       VerticalAlignment="Center">
+                                <Run Text="{Binding Model.Data.Behavior.AutoRestSkipThreshold}"/>
+                                <Run Text="{DynamicResource Lang_AutoRestSkipThresholdUnit}"/>
+                            </TextBlock>
+                        </Grid>
                         <ui:Toggle Text="{DynamicResource Lang_Donotdisturbwhenrunningfullscreenapplications}"  IsChecked="{Binding Model.Data.Behavior.IsFullScreenBreak}" Cursor="Hand" Margin="0,20,0,0"/>
                         <ui:Toggle Text="{DynamicResource Lang_Donotdisturbwhenfollowingprocessesarerunning}" IsChecked="{Binding Model.IsBreakProgressList,Mode=TwoWay}" Cursor="Hand" Margin="0,20,0,0" />
                         <Grid Margin="0,10,0,0" Visibility="{Binding Model.BreakProgressListVisibility}">
@@ -576,7 +602,8 @@
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="100"/>
+                                    <ColumnDefinition Width="95"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <ui:Project1UIInput
                                     Name="breakProcessTextbox"
@@ -595,6 +622,16 @@
                                     VerticalAlignment="Center"
                                     HorizontalAlignment="Right"
                 Style="{DynamicResource basic}"/>
+                                <ui:Project1UIButton
+                                Grid.Column="2"
+                                Margin="8,0,0,0"
+                                Command="{Binding addMeetingPresetsCommand}"
+                                Content="{DynamicResource Lang_AddMeetingPresets}"
+                                MinHeight="23"
+                                Padding="10,0"
+                                Width="Auto"
+                                VerticalAlignment="Center"
+                                Style="{DynamicResource basic}"/>
                             </Grid>
                             <ListView
             Grid.Row="1"

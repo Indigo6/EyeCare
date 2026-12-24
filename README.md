@@ -28,7 +28,7 @@
 
 ## 下载安装
 
-你可以在这里 [Releases](https://github.com/Planshit/ProjectEye/releases) 下载所有发布版本编译好的EXE文件压缩包，一般是ProjectEye.zip，解压后直接双击ProjectEye.exe即可运行，无需安装。
+你可以在这里 [Releases](https://github.com/Indigo6/ProjectEye/releases) 下载所有发布版本编译好的EXE文件压缩包，一般是ProjectEye.zip，解压后直接双击ProjectEye.exe即可运行，无需安装。
 
 本仓库的 GitHub Actions 同时生成：
 

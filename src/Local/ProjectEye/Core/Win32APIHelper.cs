@@ -16,6 +16,33 @@ namespace ProjectEye.Core
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool GetCursorPos(out Point lpPoint);
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LASTINPUTINFO
+        {
+            public uint cbSize;
+            public uint dwTime;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        /// <summary>
+        /// 获取系统全局键鼠空闲时长（失败时返回 null，便于调用方回退到光标坐标判断）。
+        /// </summary>
+        public static TimeSpan? GetIdleTime()
+        {
+            var info = new LASTINPUTINFO
+            {
+                cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO))
+            };
+            if (!GetLastInputInfo(ref info))
+            {
+                return null;
+            }
+            return Service.IdleDetector.ComputeIdleTime(unchecked((uint)Environment.TickCount), info.dwTime);
+        }
+
         #region 窗口类
         /// <summary>
         /// 获取窗口标题
@@ -134,6 +161,39 @@ namespace ProjectEye.Core
                 result.IsZoomed = !result.IsFullScreen;
             }
             return result;
+        }
+        #endregion
+
+        #region 窗口外观（Win10/11 深色标题栏与圆角）
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19;
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        private const int DWMWCP_ROUND = 2;
+
+        /// <summary>
+        /// 为普通 WPF 窗口启用 Windows 原生深色标题栏与 Win11 圆角（旧版系统自动安全忽略）。
+        /// </summary>
+        public static void ApplyWindowChrome(Window window, bool isDark)
+        {
+            if (window == null || window.AllowsTransparency) return;
+            try
+            {
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero) return;
+                int darkValue = isDark ? 1 : 0;
+                if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkValue, sizeof(int)) != 0)
+                {
+                    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref darkValue, sizeof(int));
+                }
+                int cornerPreference = DWMWCP_ROUND;
+                DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPreference, sizeof(int));
+            }
+            catch
+            {
+            }
         }
         #endregion
 

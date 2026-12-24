@@ -47,9 +47,10 @@ namespace ProjectEye.Core.Service
         /// <summary>
         /// 开始休息
         /// </summary>
-        public void Start()
+        /// <param name="seconds">本次休息秒数；&lt;=0 时使用设置中的休息时长</param>
+        public void Start(int seconds = 0)
         {
-            timed = config.options.General.RestTime;
+            timed = seconds > 0 ? seconds : config.options.General.RestTime;
             timer.Start();
             RestStart?.Invoke(this, timed);
         }

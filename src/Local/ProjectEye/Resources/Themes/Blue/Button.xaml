@@ -123,9 +123,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:Project1UIButton}">
                     <Border>
-                        <Border.Effect>
-                            <DropShadowEffect Color="#d8d2d2" BlurRadius="1" Direction="300" ShadowDepth="4" Opacity="0.2" RenderingBias="Performance" ></DropShadowEffect>
-                        </Border.Effect>
                         <Border
                         x:Name="Border"
                         Background="{TemplateBinding Background}"
@@ -135,7 +132,7 @@
                         Padding="{TemplateBinding Padding}"
                         >
                             <Border.Effect>
-                                <DropShadowEffect x:Name="Shadow" BlurRadius="15" Direction="0" ShadowDepth="0" Opacity="0" RenderingBias="Performance" ></DropShadowEffect>
+                                <DropShadowEffect x:Name="Shadow" BlurRadius="12" Direction="270" ShadowDepth="2" Opacity="0" RenderingBias="Performance" ></DropShadowEffect>
                             </Border.Effect>
                             <TextBlock.Foreground>
                                 <SolidColorBrush Color="#2f2e41"/>
@@ -246,9 +243,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type controls:Project1UIButton}">
                     <Border>
-                        <Border.Effect>
-                            <DropShadowEffect Color="#FF1B38BB" BlurRadius="1" Direction="300" ShadowDepth="4" Opacity="0.1" RenderingBias="Performance" ></DropShadowEffect>
-                        </Border.Effect>
                         <Border
                         x:Name="Border"
                         BorderBrush="{TemplateBinding BorderBrush}"
@@ -261,7 +255,7 @@
                                 <SolidColorBrush x:Name="ButtonBackground" Color="{DynamicResource ThemeColor}" Opacity="1"/>
                             </Border.Background>
                             <Border.Effect>
-                                <DropShadowEffect x:Name="Shadow" BlurRadius="10" Direction="0" ShadowDepth="0" Opacity="0" RenderingBias="Performance" ></DropShadowEffect>
+                                <DropShadowEffect x:Name="Shadow" Color="{DynamicResource ThemeColor}" BlurRadius="14" Direction="270" ShadowDepth="3" Opacity="0.16" RenderingBias="Performance" ></DropShadowEffect>
                             </Border.Effect>
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">

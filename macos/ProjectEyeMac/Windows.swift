@@ -16,6 +16,7 @@ final class MainWindowController: NSWindowController {
     private let stateLabel = NSTextField(labelWithString: "准备中…")
     private let countdownLabel = NSTextField(labelWithString: "20:00")
     private let modeLabel = NSTextField(labelWithString: "20-20-20 护眼模式")
+    private let progressLabel = NSTextField(labelWithString: "今日已完成 0 次休息 · 已跳过 0 次")
 
     init(
         togglePause: @escaping () -> Void,
@@ -24,29 +25,29 @@ final class MainWindowController: NSWindowController {
         showPreferences: @escaping () -> Void
     ) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 440),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "Project Eye"
-        window.minSize = NSSize(width: 480, height: 360)
+        window.minSize = NSSize(width: 480, height: 390)
         window.isReleasedWhenClosed = false
         super.init(window: window)
 
         let icon = NSTextField(labelWithString: "😎")
-        icon.font = .systemFont(ofSize: 58)
+        icon.font = .systemFont(ofSize: 44)
         icon.alignment = .center
 
         let title = NSTextField(labelWithString: "Project Eye")
-        title.font = .systemFont(ofSize: 28, weight: .semibold)
+        title.font = .systemFont(ofSize: 24, weight: .semibold)
         title.alignment = .center
 
-        modeLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        modeLabel.font = .systemFont(ofSize: 13, weight: .medium)
         modeLabel.textColor = .secondaryLabelColor
         modeLabel.alignment = .center
 
-        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 68, weight: .light)
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 64, weight: .light)
         countdownLabel.textColor = .controlAccentColor
         countdownLabel.alignment = .center
 
@@ -54,41 +55,113 @@ final class MainWindowController: NSWindowController {
         stateLabel.textColor = .secondaryLabelColor
         stateLabel.alignment = .center
 
-        let actions = NSStackView(views: [
-            ActionButton(title: "暂停/继续", handler: togglePause),
-            ActionButton(title: "立即休息", handler: restNow),
-            ActionButton(title: "数据统计", handler: showStatistics),
-            ActionButton(title: "设置", handler: showPreferences)
+        progressLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        progressLabel.textColor = .secondaryLabelColor
+        progressLabel.alignment = .center
+
+        let cardStack = NSStackView(views: [modeLabel, countdownLabel, stateLabel, progressLabel])
+        cardStack.orientation = .vertical
+        cardStack.alignment = .centerX
+        cardStack.spacing = 8
+        cardStack.edgeInsets = NSEdgeInsets(top: 20, left: 28, bottom: 20, right: 28)
+
+        let card = NSView()
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 16
+        card.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.35).cgColor
+        cardStack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(cardStack)
+        NSLayoutConstraint.activate([
+            cardStack.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+            cardStack.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+            cardStack.topAnchor.constraint(equalTo: card.topAnchor),
+            cardStack.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+            card.widthAnchor.constraint(greaterThanOrEqualToConstant: 420)
         ])
+
+        let restButton = ActionButton(title: "立即休息", handler: restNow)
+        restButton.bezelStyle = .rounded
+        restButton.bezelColor = .controlAccentColor
+
+        let pauseButton = ActionButton(title: "暂停/继续", handler: togglePause)
+        pauseButton.bezelStyle = .rounded
+        let statsButton = ActionButton(title: "数据统计", handler: showStatistics)
+        statsButton.bezelStyle = .rounded
+        let prefsButton = ActionButton(title: "设置", handler: showPreferences)
+        prefsButton.bezelStyle = .rounded
+
+        let actions = NSStackView(views: [restButton, pauseButton, statsButton, prefsButton])
         actions.orientation = .horizontal
         actions.alignment = .centerY
         actions.spacing = 12
 
         let hint = NSTextField(
-            wrappingLabelWithString: "应用关闭窗口后仍会在菜单栏运行。再次点击 Dock 图标或菜单栏中的“打开主窗口”即可恢复。"
+            wrappingLabelWithString: "关闭窗口后仍会在菜单栏运行。点击 Dock 图标或菜单栏中的“打开主窗口”即可恢复。"
         )
         hint.font = .systemFont(ofSize: 12)
         hint.textColor = .tertiaryLabelColor
         hint.alignment = .center
         hint.maximumNumberOfLines = 2
 
-        let stack = NSStackView(views: [
-            icon, title, modeLabel, countdownLabel, stateLabel, actions, hint
-        ])
+        let stack = NSStackView(views: [icon, title, card, actions, hint])
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 14
-        stack.edgeInsets = NSEdgeInsets(top: 26, left: 30, bottom: 24, right: 30)
+        stack.edgeInsets = NSEdgeInsets(top: 22, left: 30, bottom: 22, right: 30)
         window.contentView = stack
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func update(status: String, countdown: String, paused: Bool, tomato: Bool) {
+    func update(
+        status: String,
+        countdown: String,
+        paused: Bool,
+        tomato: Bool,
+        completedBreaks: Int,
+        skipCount: Int
+    ) {
         stateLabel.stringValue = status
         countdownLabel.stringValue = countdown
-        modeLabel.stringValue = tomato ? "番茄时钟模式" : "20-20-20 护眼模式"
+        modeLabel.stringValue = tomato ? "🍅 番茄时钟模式" : "🌿 20-20-20 护眼模式"
         countdownLabel.textColor = paused ? .secondaryLabelColor : .controlAccentColor
+        progressLabel.stringValue = "今日已完成 \(completedBreaks) 次休息 · 已跳过 \(skipCount) 次"
+    }
+}
+
+final class CircularProgressView: NSView {
+    var progress: CGFloat = 1 { didSet { needsDisplay = true } }
+    var accentColor: NSColor = .controlAccentColor { didSet { needsDisplay = true } }
+    var lineWidth: CGFloat = 8 { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let clamped = max(0, min(1, progress))
+        let radius = min(bounds.width, bounds.height) / 2 - lineWidth
+        guard radius > 0 else { return }
+        let center = NSPoint(x: bounds.midX, y: bounds.midY)
+
+        let track = NSBezierPath()
+        track.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360, clockwise: false)
+        track.lineWidth = lineWidth
+        NSColor.separatorColor.withAlphaComponent(0.32).setStroke()
+        track.stroke()
+
+        guard clamped > 0 else { return }
+        let arc = NSBezierPath()
+        arc.appendArc(
+            withCenter: center,
+            radius: radius,
+            startAngle: 90,
+            endAngle: 90 - 360 * clamped,
+            clockwise: true
+        )
+        arc.lineWidth = lineWidth
+        arc.lineCapStyle = .round
+        accentColor.setStroke()
+        arc.stroke()
     }
 }
 
@@ -96,6 +169,7 @@ final class BreakWindowController: NSWindowController {
     let countdownLabel = NSTextField(labelWithString: "")
     let screen: NSScreen
     private let settings: AppSettings
+    private let progressRing = CircularProgressView()
     private let restFinishedTitle: NSTextField
     private let restFinishedButton: ActionButton
     private let feedbackLabel: NSTextField
@@ -106,6 +180,7 @@ final class BreakWindowController: NSWindowController {
     init(
         screen: NSScreen,
         settings: AppSettings,
+        reminderText: String? = nil,
         todayCompletedBreaks: Int,
         todaySkipCount: Int,
         workSummary: String,
@@ -135,28 +210,52 @@ final class BreakWindowController: NSWindowController {
             screen: screen
         )
         window.level = .screenSaver
-        window.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(
-            settings.overlayOpacity
-        )
+        window.backgroundColor = .clear
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.isOpaque = false
         window.ignoresMouseEvents = settings.clickThroughOverlay && !settings.askBeforeRest
 
-        let content = NSView(frame: screen.frame)
+        let content = NSVisualEffectView(frame: screen.frame)
         content.autoresizingMask = [.width, .height]
+        content.blendingMode = .behindWindow
+        content.material = .fullScreenUI
+        content.state = .active
+        content.wantsLayer = true
+        content.layer?.backgroundColor = NSColor.windowBackgroundColor
+            .withAlphaComponent(max(0.25, settings.overlayOpacity * 0.72)).cgColor
 
-        let reminder = NSTextField(wrappingLabelWithString: settings.resolvedReminderText)
+        let reminder = NSTextField(wrappingLabelWithString: reminderText ?? settings.resolvedReminderText)
         reminder.font = .systemFont(ofSize: CGFloat(min(settings.overlayTextSize, 26)), weight: .semibold)
         reminder.textColor = .labelColor
         reminder.alignment = .center
         reminder.maximumNumberOfLines = 4
         reminder.lineBreakMode = .byWordWrapping
 
-        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 76, weight: .light)
-        countdownLabel.textColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
-        countdownLabel.alignment = .center
+        let accentColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
+        progressRing.accentColor = accentColor
+        progressRing.translatesAutoresizingMaskIntoConstraints = false
 
-        feedback.font = .systemFont(ofSize: 20, weight: .semibold)
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 56, weight: .light)
+        countdownLabel.textColor = accentColor
+        countdownLabel.alignment = .center
+        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let ringContainer = NSView()
+        ringContainer.translatesAutoresizingMaskIntoConstraints = false
+        ringContainer.addSubview(progressRing)
+        ringContainer.addSubview(countdownLabel)
+        NSLayoutConstraint.activate([
+            ringContainer.widthAnchor.constraint(equalToConstant: 210),
+            ringContainer.heightAnchor.constraint(equalToConstant: 210),
+            progressRing.leadingAnchor.constraint(equalTo: ringContainer.leadingAnchor),
+            progressRing.trailingAnchor.constraint(equalTo: ringContainer.trailingAnchor),
+            progressRing.topAnchor.constraint(equalTo: ringContainer.topAnchor),
+            progressRing.bottomAnchor.constraint(equalTo: ringContainer.bottomAnchor),
+            countdownLabel.centerXAnchor.constraint(equalTo: ringContainer.centerXAnchor),
+            countdownLabel.centerYAnchor.constraint(equalTo: ringContainer.centerYAnchor)
+        ])
+
+        feedback.font = .systemFont(ofSize: 18, weight: .medium)
         feedback.textColor = .labelColor
         feedback.alignment = .center
         feedback.maximumNumberOfLines = 2
@@ -165,8 +264,8 @@ final class BreakWindowController: NSWindowController {
             feedback.stringValue = "今日已完成 \(todayCompletedBreaks) 次休息，已跳过 \(todaySkipCount) 次"
         }
 
-        var views: [NSView] = [reminder, countdownLabel]
-        workLabel.font = .systemFont(ofSize: 16)
+        var views: [NSView] = [reminder, ringContainer]
+        workLabel.font = .systemFont(ofSize: 14)
         workLabel.textColor = .secondaryLabelColor
         workLabel.alignment = .center
         views.append(workLabel)
@@ -176,6 +275,7 @@ final class BreakWindowController: NSWindowController {
         if settings.askBeforeRest {
             let restButton = ActionButton(title: "开始休息", handler: beginRest)
             restButton.bezelStyle = .rounded
+            restButton.bezelColor = accentColor
             restButton.keyEquivalent = "\r"
             var buttons: [NSView] = [restButton]
             for minutes in [1, 5, 15, 30] {
@@ -186,6 +286,7 @@ final class BreakWindowController: NSWindowController {
             if !settings.disableSkip {
                 let skipButton = ActionButton(title: "跳过", handler: skipRest)
                 skipButton.bezelStyle = .rounded
+                skipButton.contentTintColor = .secondaryLabelColor
                 skipButton.keyEquivalent = "\u{1b}"
                 buttons.append(skipButton)
             }
@@ -205,18 +306,30 @@ final class BreakWindowController: NSWindowController {
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
         stack.alignment = .centerX
-        stack.spacing = 24
+        stack.spacing = 20
         stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
+
+        let card = NSView()
+        card.wantsLayer = true
+        card.layer?.cornerRadius = 24
+        card.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.76).cgColor
+        card.layer?.borderWidth = 1
+        card.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.32).cgColor
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(stack)
+        content.addSubview(card)
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 40),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
-            reminder.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
-            feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
-            finishedTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
-            countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
+            card.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            card.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            card.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 40),
+            card.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 44),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -44),
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 36),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -36),
+            reminder.widthAnchor.constraint(lessThanOrEqualToConstant: 700),
+            feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 660),
+            finishedTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 700)
         ])
         window.contentView = content
         super.init(window: window)
@@ -260,10 +373,19 @@ final class BreakWindowController: NSWindowController {
 
     func showRestFinished() {
         countdownLabel.stringValue = "00:00"
+        progressRing.progress = 0
         restFinishedTitle.isHidden = false
         restFinishedButton.isHidden = false
         window?.ignoresMouseEvents = false
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func updateCountdownProgress(remaining: Int, total: Int) {
+        guard total > 0 else {
+            progressRing.progress = 1
+            return
+        }
+        progressRing.progress = CGFloat(max(0, remaining)) / CGFloat(total)
     }
 
     func updateProgress(completedBreaks: Int, skipCount: Int) {
@@ -274,6 +396,12 @@ final class BreakWindowController: NSWindowController {
     func updateSnoozeStatus(minutes: Int) {
         snoozeStatusLabel.stringValue = "本次已延后 \(minutes) 分钟"
         snoozeStatusLabel.isHidden = minutes == 0
+    }
+
+    func updateNotice(_ text: String?) {
+        let value = text ?? ""
+        snoozeStatusLabel.stringValue = value
+        snoozeStatusLabel.isHidden = value.isEmpty
     }
 
     func updateWorkSummary(_ summary: String) {
@@ -304,6 +432,8 @@ final class PreferencesWindowController: NSWindowController {
     private let reminderText = NSTextField()
     private let skipThreshold = NSTextField()
     private let skipThresholdHint = NSTextField(wrappingLabelWithString: "0 关闭确认；1 每次确认；2 从连续第 2 次起确认，最高 10")
+    private let autoRestThreshold = NSTextField()
+    private let autoRestThresholdHint = NSTextField(wrappingLabelWithString: "0 关闭；设为 4 表示连续第 4 次点击跳过时自动开始时长减半的短休息（最短 10 秒）")
     private let askBeforeRest = NSButton(checkboxWithTitle: "开始休息前询问", target: nil, action: nil)
     private let confirmEnd = NSButton(checkboxWithTitle: "休息结束后先确认再开始下一轮", target: nil, action: nil)
     private let autoStart = NSButton(checkboxWithTitle: "询问超时后自动开始休息", target: nil, action: nil)
@@ -369,6 +499,15 @@ final class PreferencesWindowController: NSWindowController {
         tabs.addTabViewItem(tab(title: "行为", rows: [
             single(fullscreenSkip), single(processSkip),
             row("白名单（逗号分隔）", processList),
+            single(ActionButton(title: "一键添加常见会议软件") { [weak self] in
+                guard let self else { return }
+                let existing = self.processList.stringValue.components(separatedBy: ",")
+                let merged = RestTipProvider.mergeUnique(
+                    existing: existing,
+                    presets: RestTipProvider.meetingProcessPresets
+                )
+                self.processList.stringValue = merged.joined(separator: ", ")
+            }),
             single(disableSkip), single(askBeforeRest), single(autoStart),
             single(confirmEnd),
             row("询问超时（秒）", promptTimeout),
@@ -377,6 +516,8 @@ final class PreferencesWindowController: NSWindowController {
             row("休息提醒和动作", reminderText),
             row("连续跳过确认阈值（0–10）", skipThreshold),
             single(skipThresholdHint),
+            row("连续跳过自动短休息（0–10）", autoRestThreshold),
+            single(autoRestThresholdHint),
             single(preAlert),
             row("提前通知（秒）", preAlertSeconds),
             single(preAlertSound),
@@ -505,6 +646,7 @@ final class PreferencesWindowController: NSWindowController {
         set(showReminderFeedback, settings.resolvedShowReminderFeedback)
         reminderText.stringValue = settings.resolvedReminderText
         skipThreshold.integerValue = settings.resolvedConsecutiveSkipThreshold
+        autoRestThreshold.integerValue = settings.resolvedAutoRestSkipThreshold
         set(askBeforeRest, settings.askBeforeRest)
         set(confirmEnd, settings.confirmBeforeEndingRest)
         set(autoStart, settings.autoStartRest)
@@ -553,6 +695,7 @@ final class PreferencesWindowController: NSWindowController {
         value.showReminderFeedback = bool(showReminderFeedback)
         value.reminderText = reminderText.stringValue
         value.consecutiveSkipThreshold = skipThreshold.integerValue
+        value.autoRestSkipThreshold = autoRestThreshold.integerValue
         value.askBeforeRest = bool(askBeforeRest)
         value.confirmBeforeEndingRest = bool(confirmEnd)
         value.autoStartRest = bool(autoStart)
@@ -592,19 +735,23 @@ final class PreferencesWindowController: NSWindowController {
 
 final class StatisticsWindowController: NSWindowController {
     private let store: StatisticsStore
+    private let summary = NSTextField(labelWithString: "")
     private let body: NSTextField
 
     init(store: StatisticsStore) {
         self.store = store
         self.body = NSTextField(wrappingLabelWithString: "")
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 720, height: 420),
+            contentRect: NSRect(x: 0, y: 0, width: 720, height: 450),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "Project Eye 数据统计"
         super.init(window: window)
+
+        summary.font = .systemFont(ofSize: 15, weight: .semibold)
+        summary.textColor = .controlAccentColor
 
         let header = NSTextField(
             labelWithString: "日期          用眼       休息       跳过   完成   番茄   视力测试"
@@ -626,7 +773,7 @@ final class StatisticsWindowController: NSWindowController {
         let actions = NSStackView(views: [export, clear])
         actions.orientation = .horizontal
         actions.spacing = 12
-        let stack = NSStackView(views: [header, body, actions])
+        let stack = NSStackView(views: [summary, header, body, actions])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
@@ -638,6 +785,9 @@ final class StatisticsWindowController: NSWindowController {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func reload() {
+        let streak = store.currentStreak()
+        let today = store.todayRecord()
+        summary.stringValue = "🔥 连续护眼达标：\(streak) 天   ·   今日已完成 \(today.completedBreaks) 次休息，跳过 \(today.skipCount) 次"
         let bodyText = store.lastSevenDays.map { item -> String in
             let eye = item.eyeTestScores.isEmpty
                 ? "—"

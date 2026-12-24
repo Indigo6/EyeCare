@@ -56,6 +56,7 @@ namespace ProjectEye.ViewModels
         private bool restFinishedInterruptedByAway;
         private bool resumingFromAway;
         private int snoozedMinutes;
+        private int tipRotationIndex;
 
         public event ViewModelEventHandler ChangedEvent;
 
@@ -232,12 +233,13 @@ namespace ProjectEye.ViewModels
                 TSC = statistic.GetTodayData().SkipCount.ToString();
                 //今日已完成休息次数
                 TBC = statistic.GetTodayData().CompletedBreaks.ToString();
-                //休息提醒和具体休息动作
+                //休息提醒和具体休息动作（默认文案自动轮换，自定义文案保持不变）
                 var defaultRestAction = Application.Current.TryFindResource("Lang_DefaultRestAction") as string
                     ?? "身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！";
-                RAC = string.IsNullOrWhiteSpace(config.options.Behavior.RestAction)
-                    ? defaultRestAction
-                    : config.options.Behavior.RestAction;
+                RAC = RestTipProvider.ResolveTip(
+                    config.options.Behavior.RestAction,
+                    defaultRestAction,
+                    tipRotationIndex++);
                 //提醒界面即时反馈
                 var feedbackTemplate = Application.Current.TryFindResource("Lang_ReminderFeedback") as string
                     ?? "今日已完成 {0} 次休息，已跳过 {1} 次";
@@ -720,8 +722,10 @@ namespace ProjectEye.ViewModels
             StartRest(false);
         }
 
-        private void StartRest(bool automatic)
+        private void StartRest(bool automatic, int seconds = 0)
         {
+            int restSeconds = seconds > 0 ? seconds : config.options.General.RestTime;
+            COUNTDOWN = restSeconds;
             ResetSnooze();
             restInterruptedByAway = false;
             restFinishedInterruptedByAway = false;
@@ -734,17 +738,30 @@ namespace ProjectEye.ViewModels
             CountDownVisibility = System.Windows.Visibility.Visible;
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
-            reset.Start();
+            reset.Start(restSeconds);
             main.BeginRest();
             if (config.options.General.Data)
             {
-                statistic.Add(StatisticType.ResetTime, config.options.General.RestTime);
+                statistic.Add(StatisticType.ResetTime, restSeconds);
             }
         }
         private void busyCommand_action(object obj)
         {
-            if (config.options.Behavior.ConsecutiveSkipThreshold > 0 &&
-                consecutiveSkipCount + 1 >= config.options.Behavior.ConsecutiveSkipThreshold)
+            var decision = SkipPolicy.Decide(
+                consecutiveSkipCount,
+                config.options.Behavior.ConsecutiveSkipThreshold,
+                config.options.Behavior.AutoRestSkipThreshold);
+            if (decision == SkipDecision.AutoShortRest)
+            {
+                //连续跳过过多：不再跳过，自动开始一次短休息并提示原因
+                int shortSeconds = SkipPolicy.ShortRestSeconds(config.options.General.RestTime);
+                StartRest(false, shortSeconds);
+                var noticeTemplate = Application.Current.TryFindResource("Lang_AutoShortRestNotice") as string
+                    ?? "已连续跳过，本次自动开始 {0} 秒短休息";
+                Feedback = string.Format(noticeTemplate, shortSeconds);
+                return;
+            }
+            if (decision == SkipDecision.Confirm)
             {
                 var today = statistic.GetTodayData();
                 var message = string.Format(

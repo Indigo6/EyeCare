@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 链接无 UI 依赖的纯逻辑源文件，避免依赖 WPF/.NET Framework 工程 -->
+    <Compile Include="..\ProjectEye\Core\Service\WorkStateTracker.cs" Link="WorkStateTracker.cs" />
+    <Compile Include="..\ProjectEye\Core\Service\SkipPolicy.cs" Link="SkipPolicy.cs" />
+    <Compile Include="..\ProjectEye\Core\Service\IdleDetector.cs" Link="IdleDetector.cs" />
+    <Compile Include="..\ProjectEye\Core\Service\RestTipProvider.cs" Link="RestTipProvider.cs" />
+    <Compile Include="..\ProjectEye\Core\Service\StreakCalculator.cs" Link="StreakCalculator.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

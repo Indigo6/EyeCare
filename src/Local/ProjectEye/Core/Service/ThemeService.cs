@@ -1,4 +1,5 @@
-﻿using Project1.UI.Controls.Models;
+﻿using Microsoft.Win32;
+using Project1.UI.Controls.Models;
 using Project1.UI.Cores;
 using ProjectEye.Models.UI;
 using System;
@@ -41,7 +42,44 @@ namespace ProjectEye.Core.Service
 
             Project1.UI.Cores.UIDefaultSetting.DefaultThemePath = "/ProjectEye;component/Resources/Themes/";
 
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             HandleDarkMode();
+        }
+
+        private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != UserPreferenceCategory.General || !config.options.Style.IsFollowSystemTheme)
+            {
+                return;
+            }
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher != null)
+            {
+                dispatcher.BeginInvoke(new Action(HandleDarkMode));
+            }
+        }
+
+        public static bool IsSystemDarkMode()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    if (key != null)
+                    {
+                        var val = key.GetValue("AppsUseLightTheme");
+                        if (val is int)
+                        {
+                            return (int)val == 0;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Unable to read Windows system theme: " + ex.Message);
+            }
+            return false;
         }
         /// <summary>
         /// 设置主题
@@ -59,39 +97,59 @@ namespace ProjectEye.Core.Service
                 Project1.UI.Cores.UIDefaultSetting.DefaultThemePath = "/ProjectEye;component/Resources/Themes/";
 
                 theme.ApplyTheme();
+                ApplyWindowChromeToOpenWindows(themeName == "Dark");
 
                 OnChangedTheme?.Invoke(oldName, themeName);
+            }
+        }
+
+        private static void ApplyWindowChromeToOpenWindows(bool isDark)
+        {
+            var app = System.Windows.Application.Current;
+            if (app == null) return;
+            foreach (System.Windows.Window window in app.Windows)
+            {
+                Win32APIHelper.ApplyWindowChrome(window, isDark);
             }
         }
 
         public void HandleDarkMode()
         {
             string darkModeThemeName = "Dark";
-            if (config.options.Style.IsAutoDarkMode)
+            bool useSystem = config.options.Style.IsFollowSystemTheme;
+            if (!useSystem && !config.options.Style.IsAutoDarkMode)
             {
-                var darkTheme = systemResources.Themes.Where(m => m.ThemeName == darkModeThemeName).FirstOrDefault();
-                if (darkTheme == null)
-                {
-                    return;
-                }
+                return;
+            }
+            var darkTheme = systemResources.Themes.Where(m => m.ThemeName == darkModeThemeName).FirstOrDefault();
+            if (darkTheme == null)
+            {
+                return;
+            }
+
+            bool isOpen = false;
+            if (useSystem)
+            {
+                isOpen = IsSystemDarkMode();
+            }
+            else
+            {
                 DateTime startTime = new DateTime(
                     DateTime.Now.Year,
                     DateTime.Now.Month,
                     DateTime.Now.Day,
                     config.options.Style.AutoDarkStartH,
-                   config.options.Style.AutoDarkStartM,
+                    config.options.Style.AutoDarkStartM,
                     0);
                 DateTime endTime = new DateTime(
                     DateTime.Now.Year,
                     DateTime.Now.Month,
                     DateTime.Now.Day,
                     config.options.Style.AutoDarkEndH,
-                   config.options.Style.AutoDarkEndM,
+                    config.options.Style.AutoDarkEndM,
                     0);
 
-                bool isOpen = false;
-
-                if (config.options.Style.AutoDarkStartH <= config.options.Style.AutoDarkEndH)
+                if (startTime <= endTime)
                 {
                     isOpen = DateTime.Now >= startTime && DateTime.Now <= endTime;
                 }
@@ -99,28 +157,25 @@ namespace ProjectEye.Core.Service
                 {
                     isOpen = DateTime.Now >= startTime || DateTime.Now <= endTime;
                 }
-                if (isOpen)
+            }
+
+            if (isOpen)
+            {
+                if (config.options.Style.Theme != darkTheme)
                 {
-                    if (config.options.Style.Theme != darkTheme)
-                    {
-                        Debug.WriteLine("dark mode open!");
-                        config.options.Style.Theme = darkTheme;
-
-                        SetTheme(darkModeThemeName);
-
-                    }
+                    Debug.WriteLine("dark mode open!");
+                    config.options.Style.Theme = darkTheme;
+                    SetTheme(darkModeThemeName);
                 }
-                else
+            }
+            else
+            {
+                var defualtTheme = systemResources.Themes[0];
+                if (config.options.Style.Theme != defualtTheme)
                 {
-                    var defualtTheme = systemResources.Themes[0];
-                    if (config.options.Style.Theme != defualtTheme)
-                    {
-                        Debug.WriteLine("dark mode close!");
-                        config.options.Style.Theme = defualtTheme;
-
-                        SetTheme(defualtTheme.ThemeName);
-
-                    }
+                    Debug.WriteLine("dark mode close!");
+                    config.options.Style.Theme = defualtTheme;
+                    SetTheme(defualtTheme.ThemeName);
                 }
             }
         }
@@ -153,12 +208,12 @@ namespace ProjectEye.Core.Service
 
             var screenSize = WindowManager.GetSize(screen);
 
-            //创建默认布局
+            //创建默认布局（低眩光护眼柔色背景，避免刺眼纯白）
             var data = new UIDesignModel();
             data.ContainerAttr = new ContainerModel()
             {
-                Background = Brushes.White,
-                Opacity = .98
+                Background = Project1UIColor.Get("#F2F6F3"),
+                Opacity = .94
             };
 
             var elements = new List<ElementModel>();
@@ -175,7 +230,7 @@ namespace ProjectEye.Core.Service
             tipText.Type = Project1.UI.Controls.Enums.DesignItemType.Text;
             tipText.Text = "{rac}";
             tipText.Opacity = 1;
-            tipText.TextColor = Project1UIColor.Get("#45435b");
+            tipText.TextColor = Project1UIColor.Get("#2C3A35");
             tipText.Width = 760;
             tipText.Height = 90;
             tipText.X = screenSize.Width / 2 - tipText.Width / 2;
@@ -212,23 +267,20 @@ namespace ProjectEye.Core.Service
             countDownText.FontSize = 50;
             countDownText.IsTextBold = true;
             countDownText.Type = Project1.UI.Controls.Enums.DesignItemType.Text;
-            countDownText.TextColor = Brushes.Black;
+            countDownText.TextColor = Project1UIColor.Get("#3B6E5C");
             countDownText.Opacity = 1;
-            countDownText.Width = 100;
-            countDownText.Height = 60;
+            countDownText.Width = 120;
+            countDownText.Height = 64;
             countDownText.X = screenSize.Width / 2 - countDownText.Width / 2;
-            countDownText.Y = restBtn.Y + restBtn.Height;
-
-
+            countDownText.Y = restBtn.Y + restBtn.Height + 12;
 
             if (themeName == "Dark")
             {
-                //深色主题的样式
-
-                data.ContainerAttr.Background = Project1UIColor.Get("#1A1B1C");
-                tipText.TextColor = Project1UIColor.Get("#D9D9D9");
-                countDownText.TextColor = Project1UIColor.Get("#D9D9D9");
-
+                //深色主题低蓝光护眼样式
+                data.ContainerAttr.Background = Project1UIColor.Get("#141920");
+                data.ContainerAttr.Opacity = .95;
+                tipText.TextColor = Project1UIColor.Get("#E6EDF3");
+                countDownText.TextColor = Project1UIColor.Get("#7CC6A4");
             }
             elements.Add(tipimage);
             elements.Add(tipText);

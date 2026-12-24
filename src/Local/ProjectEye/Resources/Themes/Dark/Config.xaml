@@ -48,9 +48,9 @@
     <SolidColorBrush x:Key="LostFocusTextBrush" Color="{StaticResource LostFocusTextColor}" />
     <!--【窗口】-->
     <!--窗口边框颜色-->
-    <SolidColorBrush x:Key="WindowBorderBrush" Color="#707070" />
+    <SolidColorBrush x:Key="WindowBorderBrush" Color="#30363D" />
     <!--窗口背景颜色-->
-    <SolidColorBrush x:Key="WindowBackground" Color="#000" />
+    <SolidColorBrush x:Key="WindowBackground" Color="#161B22" />
     <!--窗口边框-->
     <Thickness x:Key="WindowBorderThickness">1</Thickness>
     <!--窗口标题栏高度-->
@@ -103,18 +103,18 @@
 
     <!--【基础按钮样式】-->
     <!--按钮默认背景颜色-->
-    <SolidColorBrush x:Key="BasicButtonBackground" Color="#D9D9D9"/>
+    <SolidColorBrush x:Key="BasicButtonBackground" Color="#262C36"/>
     <!--按钮默认字体颜色-->
-    <SolidColorBrush x:Key="BasicButtonForeground" Color="#323130"/>
+    <SolidColorBrush x:Key="BasicButtonForeground" Color="#E6EDF3"/>
     <!--按钮默认边框颜色-->
-    <SolidColorBrush x:Key="BasicButtonBorderBrush" Color="#8a8886"/>
+    <SolidColorBrush x:Key="BasicButtonBorderBrush" Color="#3B434F"/>
     <!--按钮默认边框-->
-    <Thickness x:Key="BasicButtonThickness">0</Thickness>
+    <Thickness x:Key="BasicButtonThickness">1</Thickness>
     <!--按钮默认圆角幅度-->
-    <CornerRadius x:Key="BasicButtonCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="BasicButtonCornerRadius">8</CornerRadius>
 
 
     <!--按钮经过颜色-->
     <Color x:Key="BasicButtonHoverColor">#4F6BED</Color>
-    <Color x:Key="BasicButtonHoverBackgroundColor">#f3f2f1</Color>
+    <Color x:Key="BasicButtonHoverBackgroundColor">#30363D</Color>
 </ResourceDictionary>

@@ -59,6 +59,7 @@ struct AppSettings: Codable, Equatable {
     var overlayOpacity = 0.96
     var reminderText = AppSettings.defaultReminderText
     var consecutiveSkipThreshold: Int?
+    var autoRestSkipThreshold: Int?
     var showReminderFeedback: Bool?
     var overlayTextSize = 34.0
     var animationsEnabled = true
@@ -86,7 +87,7 @@ struct AppSettings: Codable, Equatable {
         case confirmBeforeEndingRest
         case preAlertEnabled, preAlertSeconds, preAlertSound, preAlertTitle, preAlertMessage
         case themeMode, autoDarkMode, darkStartHour, darkEndHour, accentHex, overlayOpacity
-        case reminderText, consecutiveSkipThreshold, showReminderFeedback
+        case reminderText, consecutiveSkipThreshold, autoRestSkipThreshold, showReminderFeedback
         case overlayTextSize, animationsEnabled, language
         case tomatoEnabled, tomatoWorkMinutes, tomatoShortRestMinutes, tomatoLongRestMinutes
         case tomatoInteractive, tomatoStartSound, tomatoEndSound
@@ -153,6 +154,7 @@ struct AppSettings: Codable, Equatable {
             }
         }
         consecutiveSkipThreshold = try container.decodeIfPresent(Int.self, forKey: .consecutiveSkipThreshold)
+        autoRestSkipThreshold = try container.decodeIfPresent(Int.self, forKey: .autoRestSkipThreshold)
         showReminderFeedback = try container.decodeIfPresent(Bool.self, forKey: .showReminderFeedback)
         overlayTextSize = try container.decodeIfPresent(Double.self, forKey: .overlayTextSize) ?? 34.0
         animationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .animationsEnabled) ?? true
@@ -202,6 +204,7 @@ struct AppSettings: Codable, Equatable {
         try container.encode(overlayOpacity, forKey: .overlayOpacity)
         try container.encode(reminderText, forKey: .reminderText)
         try container.encodeIfPresent(consecutiveSkipThreshold, forKey: .consecutiveSkipThreshold)
+        try container.encodeIfPresent(autoRestSkipThreshold, forKey: .autoRestSkipThreshold)
         try container.encodeIfPresent(showReminderFeedback, forKey: .showReminderFeedback)
         try container.encode(overlayTextSize, forKey: .overlayTextSize)
         try container.encode(animationsEnabled, forKey: .animationsEnabled)
@@ -224,7 +227,11 @@ struct AppSettings: Codable, Equatable {
     }
 
     var resolvedConsecutiveSkipThreshold: Int {
-        consecutiveSkipThreshold ?? 2
+        consecutiveSkipThreshold ?? SkipPolicy.defaultConfirmThreshold
+    }
+
+    var resolvedAutoRestSkipThreshold: Int {
+        autoRestSkipThreshold ?? SkipPolicy.defaultAutoRestThreshold
     }
 
     var resolvedShowReminderFeedback: Bool {
@@ -247,7 +254,10 @@ struct AppSettings: Codable, Equatable {
         let trimmedReminderText = reminderText.trimmingCharacters(in: .whitespacesAndNewlines)
         reminderText = trimmedReminderText.isEmpty ? Self.defaultReminderText : trimmedReminderText
         if let consecutiveSkipThreshold {
-            self.consecutiveSkipThreshold = consecutiveSkipThreshold.clamped(to: 0...10)
+            self.consecutiveSkipThreshold = consecutiveSkipThreshold.clamped(to: 0...SkipPolicy.maxThreshold)
+        }
+        if let autoRestSkipThreshold {
+            self.autoRestSkipThreshold = autoRestSkipThreshold.clamped(to: 0...SkipPolicy.maxThreshold)
         }
         processAllowlist = processAllowlist
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -392,6 +402,26 @@ final class StatisticsStore {
         Array(allRecords.prefix(7))
     }
 
+    /// 连续达标天数（每天至少完成 1 次休息；若今天尚未达标则延续截至昨天的连续天数）。
+    func currentStreak(asOf today: Date = Date()) -> Int {
+        let completedKeys = Set(records.filter { $0.completedBreaks > 0 }.map(\.date))
+        var cursor = calendar.startOfDay(for: today)
+        if !completedKeys.contains(Self.dateFormatter.string(from: cursor)) {
+            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: cursor),
+                  completedKeys.contains(Self.dateFormatter.string(from: yesterday)) else {
+                return 0
+            }
+            cursor = yesterday
+        }
+        var streak = 0
+        while completedKeys.contains(Self.dateFormatter.string(from: cursor)) {
+            streak += 1
+            guard let prev = calendar.date(byAdding: .day, value: -1, to: cursor) else { break }
+            cursor = prev
+        }
+        return streak
+    }
+
     func todayRecord() -> DailyStatistics {
         let key = Self.dateFormatter.string(from: Date())
         if let record = records.first(where: { $0.date == key }) {
@@ -464,6 +494,84 @@ final class StatisticsStore {
 extension Comparable {
     func clamped(to range: ClosedRange<Self>) -> Self {
         min(max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+enum SkipDecision: Equatable {
+    case allow
+    case confirm
+    case autoShortRest
+}
+
+enum SkipPolicy {
+    static let maxThreshold = 10
+    static let minShortRestSeconds = 10
+    static let defaultConfirmThreshold = 2
+    static let defaultAutoRestThreshold = 4
+
+    static func decide(
+        consecutiveSkips: Int,
+        confirmThreshold: Int,
+        autoRestThreshold: Int
+    ) -> SkipDecision {
+        let attempt = max(0, consecutiveSkips) + 1
+        let safeAuto = autoRestThreshold.clamped(to: 0...maxThreshold)
+        let safeConfirm = confirmThreshold.clamped(to: 0...maxThreshold)
+        if safeAuto > 0 && attempt >= safeAuto {
+            return .autoShortRest
+        }
+        if safeConfirm > 0 && attempt >= safeConfirm {
+            return .confirm
+        }
+        return .allow
+    }
+
+    static func shortRestSeconds(normalRestSeconds: Int) -> Int {
+        guard normalRestSeconds > 0 else { return minShortRestSeconds }
+        let half = normalRestSeconds / 2
+        return min(normalRestSeconds, max(minShortRestSeconds, half))
+    }
+}
+
+enum RestTipProvider {
+    static let defaultTips: [String] = [
+        AppSettings.defaultReminderText,
+        "把视线移向至少 6 米外的固定目标，慢慢完整地眨眼 10 次，滋润泪膜。",
+        "离开屏幕 20 秒：先闭眼深呼吸 3 次，再向窗外远方放松睫状肌。",
+        "让眼球顺时针、逆时针各缓慢画圈 3 次，随后起身伸展肩颈。",
+        "站起来喝口水，看看远处的绿植或建筑轮廓，缓解连续盯屏疲劳。"
+    ]
+
+    static let meetingProcessPresets: [String] = [
+        "zoom.us",
+        "TencentMeeting",
+        "Microsoft Teams",
+        "Feishu",
+        "Lark",
+        "DingTalk",
+        "FaceTime"
+    ]
+
+    static func resolveTip(configured: String, rotationIndex: Int) -> String {
+        let trimmed = configured.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && trimmed != AppSettings.defaultReminderText {
+            return trimmed
+        }
+        let count = defaultTips.count
+        let idx = ((rotationIndex % count) + count) % count
+        return defaultTips[idx]
+    }
+
+    static func mergeUnique(existing: [String], presets: [String]) -> [String] {
+        var result = existing.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var seen = Set(result.map { $0.lowercased() })
+        for item in presets {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty && seen.insert(trimmed.lowercased()).inserted {
+                result.append(trimmed)
+            }
+        }
+        return result
     }
 }
 

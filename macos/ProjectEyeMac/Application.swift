@@ -20,6 +20,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     private var statusItem: NSStatusItem!
     private var statusLabel: NSMenuItem!
+    private var progressLabel: NSMenuItem!
     private var pauseItem: NSMenuItem!
     private var tomatoItem: NSMenuItem!
     private var tickTimer: Timer?
@@ -40,6 +41,10 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private var consecutiveSkips = 0
     private var shouldCountCurrentRest = true
     private var snoozedMinutes = 0
+    private var currentRestTotal = 20
+    private var tipRotationIndex = 0
+    private var currentReminderText = AppSettings.defaultReminderText
+    private var shortRestNotice: String?
 
     private var settings: AppSettings { settingsStore.settings }
 
@@ -112,6 +117,9 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         statusLabel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         statusLabel.isEnabled = false
         menu.addItem(statusLabel)
+        progressLabel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        progressLabel.isEnabled = false
+        menu.addItem(progressLabel)
         menu.addItem(.separator())
 
         pauseItem = menuItem("暂停/继续", #selector(togglePause), key: "p")
@@ -307,6 +315,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     @objc private func showBreakPrompt() {
         guard breakWindows.isEmpty else { return }
+        shortRestNotice = nil
+        currentReminderText = RestTipProvider.resolveTip(
+            configured: settings.resolvedReminderText,
+            rotationIndex: tipRotationIndex
+        )
+        tipRotationIndex += 1
         let today = statisticsStore.todayRecord()
         if settings.askBeforeRest {
             shouldCountCurrentRest = false
@@ -317,6 +331,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             consecutiveSkips = 0
             phase = .resting
             remaining = settings.restSeconds
+            currentRestTotal = settings.restSeconds
         }
         breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
         updateBreakWindows()
@@ -330,17 +345,23 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         beginRest(automatic: false)
     }
 
-    private func beginRest(automatic: Bool) {
+    private func beginRest(automatic: Bool, durationSeconds: Int? = nil) {
         consecutiveSkips = 0
         snoozedMinutes = 0
+        if durationSeconds == nil {
+            shortRestNotice = nil
+        }
         phase = .resting
-        remaining = settings.restSeconds
+        let targetDuration = durationSeconds ?? settings.restSeconds
+        remaining = targetDuration
+        currentRestTotal = targetDuration
         shouldCountCurrentRest = automatic ? userIsPresent : true
         updateBreakWindows()
     }
 
     private func snoozeRest(minutes: Int) {
         snoozedMinutes += minutes
+        shortRestNotice = nil
         closeBreakWindows()
         phase = .standardWork
         remaining = minutes * 60
@@ -350,9 +371,19 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func skipRest() {
-        if settings.resolvedConsecutiveSkipThreshold > 0,
-           consecutiveSkips + 1 >= settings.resolvedConsecutiveSkipThreshold
-        {
+        let decision = SkipPolicy.decide(
+            consecutiveSkips: consecutiveSkips,
+            confirmThreshold: settings.resolvedConsecutiveSkipThreshold,
+            autoRestThreshold: settings.resolvedAutoRestSkipThreshold
+        )
+        if decision == .autoShortRest {
+            let shortSeconds = SkipPolicy.shortRestSeconds(normalRestSeconds: settings.restSeconds)
+            shortRestNotice = "已连续跳过，本次自动开始 \(shortSeconds) 秒短休息"
+            beginRest(automatic: false, durationSeconds: shortSeconds)
+            updateStatus()
+            return
+        }
+        if decision == .confirm {
             let today = statisticsStore.todayRecord()
             let alert = NSAlert()
             alert.messageText = "确定要连续跳过吗？"
@@ -364,6 +395,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         }
         consecutiveSkips += 1
         snoozedMinutes = 0
+        shortRestNotice = nil
         if settings.statisticsEnabled { statisticsStore.addSkip() }
         closeBreakWindows()
         resetStandardWork()
@@ -389,6 +421,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         workHistory.confirmRest()
         closeBreakWindows()
         consecutiveSkips = 0
+        shortRestNotice = nil
         if settings.statisticsEnabled, shouldCountCurrentRest, userIsPresent {
             statisticsStore.addCompletedBreak()
         }
@@ -521,6 +554,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         return BreakWindowController(
             screen: screen,
             settings: settings,
+            reminderText: currentReminderText,
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             workSummary: workSummary,
@@ -549,13 +583,22 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 completedBreaks: today.completedBreaks,
                 skipCount: today.skipCount
             )
-            $0.updateSnoozeStatus(minutes: snoozedMinutes)
+            if let shortRestNotice {
+                $0.updateNotice(shortRestNotice)
+            } else {
+                $0.updateSnoozeStatus(minutes: snoozedMinutes)
+            }
             $0.updateWorkSummary(workSummary)
         }
         if phase == .restFinished {
             breakWindows.forEach { $0.showRestFinished() }
         } else {
-            breakWindows.forEach { $0.countdownLabel.stringValue = countdownText }
+            let progressRemaining = phase == .waitingForRest ? settings.restSeconds : remaining
+            let progressTotal = phase == .waitingForRest ? settings.restSeconds : currentRestTotal
+            breakWindows.forEach {
+                $0.countdownLabel.stringValue = countdownText
+                $0.updateCountdownProgress(remaining: progressRemaining, total: progressTotal)
+            }
         }
     }
 
@@ -616,13 +659,20 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             }
         }
         statusItem.button?.title = icon
+        let today = statisticsStore.todayRecord()
+        if let progressLabel {
+            progressLabel.isHidden = !settings.resolvedShowReminderFeedback
+            progressLabel.title = "今日已完成 \(today.completedBreaks) 次休息，已跳过 \(today.skipCount) 次"
+        }
         pauseItem.title = isPaused ? "继续计时" : "暂停计时"
         tomatoItem.state = settings.tomatoEnabled ? .on : .off
         mainWindow?.update(
             status: statusLabel.title,
             countdown: countdownText,
             paused: isPaused || wasAway || !settings.remindersEnabled,
-            tomato: settings.tomatoEnabled
+            tomato: settings.tomatoEnabled,
+            completedBreaks: today.completedBreaks,
+            skipCount: today.skipCount
         )
     }
 
@@ -670,6 +720,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         let controller = BreakWindowController(
             screen: screen,
             settings: settings,
+            reminderText: settings.resolvedReminderText,
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             workSummary: workSummary,
@@ -764,12 +815,24 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             value.restSeconds = 99999
             value.reminderText = "   "
             value.consecutiveSkipThreshold = 99
+            value.autoRestSkipThreshold = 99
             value.sanitize()
             guard
                 value.workMinutes == 1,
                 value.restSeconds == 3600,
                 value.reminderText == AppSettings.defaultReminderText,
-                value.consecutiveSkipThreshold == 10
+                value.consecutiveSkipThreshold == 10,
+                value.autoRestSkipThreshold == 10,
+                SkipPolicy.decide(consecutiveSkips: 0, confirmThreshold: 2, autoRestThreshold: 4) == .allow,
+                SkipPolicy.decide(consecutiveSkips: 1, confirmThreshold: 2, autoRestThreshold: 4) == .confirm,
+                SkipPolicy.decide(consecutiveSkips: 3, confirmThreshold: 2, autoRestThreshold: 4) == .autoShortRest,
+                SkipPolicy.shortRestSeconds(normalRestSeconds: 20) == 10,
+                SkipPolicy.shortRestSeconds(normalRestSeconds: 60) == 30,
+                SkipPolicy.shortRestSeconds(normalRestSeconds: 8) == 8,
+                RestTipProvider.resolveTip(configured: AppSettings.defaultReminderText, rotationIndex: 0) == RestTipProvider.defaultTips[0],
+                RestTipProvider.resolveTip(configured: AppSettings.defaultReminderText, rotationIndex: 1) == RestTipProvider.defaultTips[1],
+                RestTipProvider.resolveTip(configured: "自定义护眼文案", rotationIndex: 2) == "自定义护眼文案",
+                RestTipProvider.mergeUnique(existing: ["zoom.us"], presets: ["Zoom.us", "Feishu"]).count == 2
             else {
                 throw SelfTestError.failed("settings sanitizer")
             }
@@ -831,7 +894,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 today.restingSeconds == 20,
                 today.skipCount == 1,
                 today.completedBreaks == 1,
-                statistics.todayRecord().completedBreaks == 1
+                statistics.todayRecord().completedBreaks == 1,
+                statistics.currentStreak() == 1
             else {
                 throw SelfTestError.failed("statistics persistence")
             }

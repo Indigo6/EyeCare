@@ -48,13 +48,8 @@ namespace ProjectEye.Core.Service
         /// </summary>
         private PreAlertAction preAlertAction;
         private bool isSnoozed;
-        private readonly Stopwatch knownWork = new Stopwatch();
-        private TimeSpan savedKnownWork;
-        private TimeSpan savedUnconfirmed;
-        private DateTime? unconfirmedSince;
-        private DateTime? lastConfirmedRest;
+        private readonly WorkStateTracker workState = new WorkStateTracker();
         private string workStatePath;
-        private bool restInProgress;
         private DispatcherTimer workStateTimer;
         #region Service
         private readonly ScreenService screen;
@@ -258,7 +253,7 @@ namespace ProjectEye.Core.Service
 
         private void back_timer_Tick(object sender, EventArgs e)
         {
-            if (IsCursorPosChanged())
+            if (IdleDetector.IsUserBack(Win32APIHelper.GetIdleTime(), back_timer.Interval, IsCursorPosChanged()))
             {
                 Debug.WriteLine("用户回来了");
                 back_timer.Stop();
@@ -403,42 +398,34 @@ namespace ProjectEye.Core.Service
             OnPause?.Invoke(this, 0);
         }
 
-        public TimeSpan KnownWorkTime { get { return savedKnownWork + knownWork.Elapsed; } }
-        public TimeSpan UnconfirmedTime { get { return savedUnconfirmed + (unconfirmedSince.HasValue ? DateTime.Now - unconfirmedSince.Value : TimeSpan.Zero); } }
-        public DateTime? LastConfirmedRest { get { return lastConfirmedRest; } }
+        public TimeSpan KnownWorkTime { get { return workState.KnownWorkTime; } }
+        public TimeSpan UnconfirmedTime { get { return workState.UnconfirmedTime; } }
+        public DateTime? LastConfirmedRest { get { return workState.LastConfirmedRest; } }
 
         public void BeginRest()
         {
-            restInProgress = true;
-            knownWork.Stop();
+            workState.BeginRest();
             SaveWorkState();
         }
 
         public void ConfirmRest()
         {
-            restInProgress = false;
-            knownWork.Reset();
-            savedKnownWork = TimeSpan.Zero;
-            savedUnconfirmed = TimeSpan.Zero;
-            unconfirmedSince = null;
-            lastConfirmedRest = DateTime.Now;
+            workState.ConfirmRest();
             SaveWorkState();
             if (config.options.General.Noreset) BeginUnconfirmed();
         }
 
         private void BeginUnconfirmed()
         {
-            if (unconfirmedSince.HasValue) return;
-            knownWork.Stop();
-            unconfirmedSince = DateTime.Now;
+            if (workState.IsUnconfirmed) return;
+            workState.BeginUnconfirmed();
             SaveWorkState();
         }
 
         private void EndUnconfirmed()
         {
-            if (!unconfirmedSince.HasValue) return;
-            savedUnconfirmed += DateTime.Now - unconfirmedSince.Value;
-            unconfirmedSince = null;
+            if (!workState.IsUnconfirmed) return;
+            workState.EndUnconfirmed();
             SaveWorkState();
         }
 
@@ -447,13 +434,7 @@ namespace ProjectEye.Core.Service
             try
             {
                 if (!File.Exists(workStatePath)) return;
-                var data = File.ReadAllLines(workStatePath);
-                long ticks;
-                if (data.Length > 0 && long.TryParse(data[0], out ticks) && ticks >= 0) savedKnownWork = TimeSpan.FromTicks(ticks);
-                if (data.Length > 1 && long.TryParse(data[1], out ticks) && ticks >= 0) savedUnconfirmed = TimeSpan.FromTicks(ticks);
-                DateTime date;
-                if (data.Length > 2 && DateTime.TryParse(data[2], null, System.Globalization.DateTimeStyles.RoundtripKind, out date)) unconfirmedSince = date;
-                if (data.Length > 3 && DateTime.TryParse(data[3], null, System.Globalization.DateTimeStyles.RoundtripKind, out date)) lastConfirmedRest = date;
+                workState.Load(File.ReadAllLines(workStatePath));
             }
             catch (Exception ex) { Debug.WriteLine("Unable to read work state: " + ex.Message); }
         }
@@ -463,14 +444,8 @@ namespace ProjectEye.Core.Service
             try
             {
                 if (workStatePath == null) return;
-                savedKnownWork += knownWork.Elapsed;
-                bool running = knownWork.IsRunning;
-                knownWork.Reset();
-                if (running) knownWork.Start();
                 Directory.CreateDirectory(Path.GetDirectoryName(workStatePath));
-                File.WriteAllLines(workStatePath, new[] { savedKnownWork.Ticks.ToString(),
-                    savedUnconfirmed.Ticks.ToString(), unconfirmedSince.HasValue ? unconfirmedSince.Value.ToString("o") : "",
-                    lastConfirmedRest.HasValue ? lastConfirmedRest.Value.ToString("o") : "" });
+                File.WriteAllLines(workStatePath, workState.Save());
             }
             catch (Exception ex) { Debug.WriteLine("Unable to save work state: " + ex.Message); }
         }
@@ -528,7 +503,7 @@ namespace ProjectEye.Core.Service
                 work_timer.Start();
                 workTimerStopwatch.Restart();
                 EndUnconfirmed();
-                if (!restInProgress) knownWork.Start();
+                workState.ResumeWork();
             }
             //离开监听
             leave_timer.Start();
@@ -551,7 +526,7 @@ namespace ProjectEye.Core.Service
             StatisticData();
             work_timer.Stop();
             workTimerStopwatch.Stop();
-            knownWork.Stop();
+            workState.PauseWork();
             if (isHard)
             {
                 useeye_timer.Stop();
@@ -599,18 +574,18 @@ namespace ProjectEye.Core.Service
                 //显示提示窗口时停止计时
                 work_timer.Stop();
                 workTimerStopwatch.Stop();
-                knownWork.Stop();
+                workState.PauseWork();
 
                 window.Focus();
             }
             else
             {
                 //隐藏时继续计时
-                if (!config.options.General.Noreset && !restInProgress)
+                if (!config.options.General.Noreset && !workState.IsRestInProgress)
                 {
                     work_timer.Start();
                     workTimerStopwatch.Restart();
-                    knownWork.Start();
+                    workState.ResumeWork();
                 }
             }
         }
@@ -641,7 +616,7 @@ namespace ProjectEye.Core.Service
             work_timer.Interval = TimeSpan.FromMinutes(minutes);
             workTimerStopwatch.Restart();
             work_timer.Start();
-            knownWork.Start();
+            workState.ResumeWork();
         }
         #endregion
 
@@ -687,13 +662,11 @@ namespace ProjectEye.Core.Service
         /// <returns></returns>
         public bool IsUserLeave()
         {
-
-            if (!IsCursorPosChanged() && !AudioHelper.IsWindowsPlayingSound())
-            {
-                //鼠标没动且电脑没在播放声音
-                return true;
-            }
-            return false;
+            return IdleDetector.IsUserAway(
+                Win32APIHelper.GetIdleTime(),
+                leave_timer.Interval,
+                IsCursorPosChanged(),
+                AudioHelper.IsWindowsPlayingSound());
         }
 
         #endregion

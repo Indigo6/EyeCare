@@ -41,6 +41,8 @@ namespace ProjectEye.Core.Models.Options
         /// 连续跳过确认阈值，0 表示不确认
         /// </summary>
         public int ConsecutiveSkipThreshold { get; set; } = 2;
+        /// <summary>从第几次连续跳过起自动开始短休息，0 关闭（默认第 4 次起）。</summary>
+        public int AutoRestSkipThreshold { get; set; } = 4;
         /// <summary>
         /// 是否在提醒中展示今日进度
         /// </summary>

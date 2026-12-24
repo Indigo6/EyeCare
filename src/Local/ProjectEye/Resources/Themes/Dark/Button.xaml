@@ -132,10 +132,10 @@
                         
                         >
                         <Border.Effect>
-                            <DropShadowEffect x:Name="Shadow" BlurRadius="20" Direction="0" ShadowDepth="0" Opacity="0" RenderingBias="Performance" Color="{DynamicResource ThemeColor}"></DropShadowEffect>
+                            <DropShadowEffect x:Name="Shadow" BlurRadius="14" Direction="270" ShadowDepth="2" Opacity="0" RenderingBias="Performance" Color="#000000"></DropShadowEffect>
                         </Border.Effect>
                         <TextBlock.Foreground>
-                            <SolidColorBrush Color="#2f2e41"/>
+                            <SolidColorBrush Color="{DynamicResource FontColor}"/>
                         </TextBlock.Foreground>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
@@ -198,7 +198,7 @@
                                 <BeginStoryboard>
                                     <Storyboard>
                                         <DoubleAnimation Duration="0:0:0.15"
-                    Storyboard.TargetProperty="Opacity" Storyboard.TargetName="Shadow" To=".8" />
+                    Storyboard.TargetProperty="Opacity" Storyboard.TargetName="Shadow" To=".25" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>
@@ -311,7 +311,7 @@
                                 <BeginStoryboard>
                                     <Storyboard>
                                         <DoubleAnimation Duration="0:0:0.15"
-                    Storyboard.TargetProperty="Opacity" Storyboard.TargetName="Shadow" To=".8" />
+                    Storyboard.TargetProperty="Opacity" Storyboard.TargetName="Shadow" To=".25" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiTrigger.EnterActions>

@@ -94,6 +94,14 @@
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 为关闭；1 为每次都确认；2 为连续第 2 次起确认，最高 10</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> 次起确认（0 关闭）</sys:String>
     <sys:String x:Key="Lang_SkipConfirmationTitle">确定要连续跳过吗？</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThreshold">连续跳过后自动短休息</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThresholdHint">0 为关闭；设为 4 表示连续第 4 次点击跳过时，不再跳过，而是自动开始一次时长减半的短休息（最短 10 秒）</sys:String>
+    <sys:String x:Key="Lang_AutoRestSkipThresholdUnit"> 次起自动休息（0 关闭）</sys:String>
+    <sys:String x:Key="Lang_AutoShortRestNotice">已连续跳过，本次自动开始 {0} 秒短休息</sys:String>
+    <sys:String x:Key="Lang_TodayProgressShort">今日 完成{0} 跳过{1}</sys:String>
+    <sys:String x:Key="Lang_FollowSystemTheme">跟随 Windows 系统深浅色</sys:String>
+    <sys:String x:Key="Lang_AddMeetingPresets">会议软件预设</sys:String>
+    <sys:String x:Key="Lang_MeetingPresetsAdded">已添加 {0} 个常见会议进程</sys:String>
     <sys:String x:Key="Lang_SkipConfirmationMessage">今日已完成休息 {0} 次，已跳过 {1} 次。连续跳过可能让护眼提醒失效，仍要跳过吗？</sys:String>
     <sys:String x:Key="Lang_ReminderFeedback">今日已完成 {0} 次休息，已跳过 {1} 次</sys:String>
 

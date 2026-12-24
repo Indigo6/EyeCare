@@ -18,6 +18,7 @@ namespace ProjectEye.ViewModels
         public Command updateCommand { get; set; }
         public Command showWindowCommand { get; set; }
         public Command addBreackProcessCommand { get; set; }
+        public Command addMeetingPresetsCommand { get; set; }
         public Command removeBreackProcessCommand { get; set; }
         public Command openWindowCommand { get; set; }
 
@@ -55,6 +56,7 @@ namespace ProjectEye.ViewModels
             updateCommand = new Command(new Action<object>(updateCommand_action));
             showWindowCommand = new Command(new Action<object>(showWindowCommand_action));
             addBreackProcessCommand = new Command(new Action<object>(addBreackProcessCommand_action));
+            addMeetingPresetsCommand = new Command(new Action<object>(addMeetingPresetsCommand_action));
             removeBreackProcessCommand = new Command(new Action<object>(removeBreackProcessCommand_action));
             openWindowCommand = new Command(new Action<object>(openWindowCommand_action));
         }
@@ -84,6 +86,16 @@ namespace ProjectEye.ViewModels
         private void removeBreackProcessCommand_action(object obj)
         {
             Model.Data.Behavior.BreakProgressList.Remove(Model.SelectedItem);
+        }
+
+        private void addMeetingPresetsCommand_action(object obj)
+        {
+            int added = RestTipProvider.MergeUnique(
+                Model.Data.Behavior.BreakProgressList,
+                RestTipProvider.MeetingProcessPresets);
+            var template = Application.Current.TryFindResource("Lang_MeetingPresetsAdded") as string
+                ?? "已添加 {0} 个常见会议进程";
+            Modal(string.Format(template, added));
         }
 
         /// <summary>

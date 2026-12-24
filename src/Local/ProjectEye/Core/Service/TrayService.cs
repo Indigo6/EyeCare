@@ -22,8 +22,11 @@ namespace ProjectEye.Core.Service
         private readonly ConfigService config;
         private readonly BackgroundWorkerService backgroundWorker;
         private readonly ThemeService theme;
+        private readonly StatisticService statistic;
         //托盘菜单项
         private ContextMenu contextMenu;
+        private MenuItem menuItem_TodayProgress;
+        private Separator menuItem_TodayProgressSeparator;
         private MenuItem menuItem_NoReset;
         private MenuItem menuItem_Sound;
         private MenuItem menuItem_Statistic;
@@ -55,13 +58,15 @@ namespace ProjectEye.Core.Service
             MainService mainService,
             ConfigService config,
             BackgroundWorkerService backgroundWorker,
-            ThemeService theme)
+            ThemeService theme,
+            StatisticService statistic)
         {
             this.app = app;
             this.mainService = mainService;
             this.config = config;
             this.backgroundWorker = backgroundWorker;
             this.theme = theme;
+            this.statistic = statistic;
             this.config.Changed += new EventHandler(config_Changed);
             this.theme.OnChangedTheme += Theme_OnChangedTheme;
             app.Exit += new ExitEventHandler(app_Exit);
@@ -157,7 +162,7 @@ namespace ProjectEye.Core.Service
                     }
                 }
 
-                SetText($"Project Eye\r\n{Application.Current.Resources["Lang_Thenextbreak"]}: " + restStr);
+                SetText(AppendProgress($"Project Eye\r\n{Application.Current.Resources["Lang_Thenextbreak"]}: " + restStr));
             }
             else if (config.options.General.Noreset)
             {
@@ -168,6 +173,44 @@ namespace ProjectEye.Core.Service
                 SetText("Project Eye");
             }
             MouseMoveTrayIcon?.Invoke(sender, e);
+        }
+
+        /// <summary>
+        /// 在托盘悬浮提示末尾追加今日完成/跳过次数（超出 63 字符上限时不追加）
+        /// </summary>
+        private string AppendProgress(string text)
+        {
+            try
+            {
+                if (!config.options.Behavior.ShowReminderFeedback) return text;
+                var today = statistic.GetTodayData();
+                var template = Application.Current.TryFindResource("Lang_TodayProgressShort") as string;
+                if (today == null || template == null) return text;
+                var full = text + "\r\n" + string.Format(template, today.CompletedBreaks, today.SkipCount);
+                return full.Length <= 63 ? full : text;
+            }
+            catch
+            {
+                return text;
+            }
+        }
+
+        private void RefreshTodayProgressMenuItem()
+        {
+            if (menuItem_TodayProgress == null) return;
+            var today = statistic.GetTodayData();
+            bool visible = config.options.Behavior.ShowReminderFeedback && today != null;
+            menuItem_TodayProgress.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (menuItem_TodayProgressSeparator != null)
+            {
+                menuItem_TodayProgressSeparator.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (visible)
+            {
+                var template = Application.Current.TryFindResource("Lang_ReminderFeedback") as string
+                    ?? "今日已完成 {0} 次休息，已跳过 {1} 次";
+                menuItem_TodayProgress.Header = string.Format(template, today.CompletedBreaks, today.SkipCount);
+            }
         }
 
         //有后台工作任务在运行时
@@ -263,6 +306,7 @@ namespace ProjectEye.Core.Service
                 {
                     return;
                 }
+                RefreshTodayProgressMenuItem();
                 //右键单击弹出托盘菜单
                 contextMenu.IsOpen = true;
                 //激活主窗口，用于处理关闭托盘菜单
@@ -354,6 +398,11 @@ namespace ProjectEye.Core.Service
             menuItem_Quit.Click += menuItem_Exit_Click;
 
             //添加托盘菜单项
+            menuItem_TodayProgress = new MenuItem { IsEnabled = false };
+            menuItem_TodayProgressSeparator = new Separator();
+            RefreshTodayProgressMenuItem();
+            contextMenu.Items.Add(menuItem_TodayProgress);
+            contextMenu.Items.Add(menuItem_TodayProgressSeparator);
             contextMenu.Items.Add(menuItem_Statistic);
             contextMenu.Items.Add(menuItem_Options);
             contextMenu.Items.Add(new Separator());
