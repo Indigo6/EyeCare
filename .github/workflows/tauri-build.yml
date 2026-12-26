@@ -1,0 +1,86 @@
+name: Build Tauri 2 App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "feat/tauri-v2"
+    paths:
+      - "tauri/**"
+      - ".github/workflows/tauri-build.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "tauri/**"
+      - ".github/workflows/tauri-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows x86_64 (Tauri 2)
+            bundles: nsis
+            artifact: ProjectEye-tauri-windows
+            path: |
+              tauri/src-tauri/target/release/bundle/nsis/*.exe
+              tauri/src-tauri/target/release/project-eye.exe
+          - os: macos-15
+            name: macOS Apple Silicon (Tauri 2)
+            bundles: dmg,app
+            artifact: ProjectEye-tauri-macos-arm64
+            path: |
+              tauri/src-tauri/target/release/bundle/dmg/*.dmg
+
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tauri/package-lock.json
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+
+      - name: Install frontend dependencies
+        working-directory: tauri
+        run: npm ci || npm install
+
+      - name: Generate platform icons (ico / icns)
+        working-directory: tauri
+        run: npx tauri icon src-tauri/icons/icon.png
+
+      - name: Run Rust unit tests
+        working-directory: tauri/src-tauri
+        run: cargo test --locked || cargo test
+
+      - name: Build Tauri application
+        working-directory: tauri
+        run: npx tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
