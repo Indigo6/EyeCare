@@ -625,47 +625,64 @@ fn setup_tray(app: &AppHandle, shared: Arc<Mutex<InnerState>>) -> tauri::Result<
     Ok(())
 }
 
+fn default_data_dir() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return PathBuf::from(appdata).join("com.indigo6.projecteye");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support")
+                .join("com.indigo6.projecteye");
+        }
+    }
+    PathBuf::from(".")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let data_dir = default_data_dir();
+    let config_path = data_dir.join("config.json");
+    let stats_path = data_dir.join("statistics.json");
+    let config = AppConfig::load(&config_path);
+    let stats = StatsStore::load(&stats_path);
+    let now = Instant::now();
+    let total_seconds = config.work_minutes.saturating_mul(60);
+    let mut work_history = WorkHistory::default();
+    work_history.resume_work(now);
+
+    let initial_tip = resolve_tip(&config.reminder_text, &config.language, 0);
+    let shared = Arc::new(Mutex::new(InnerState {
+        config,
+        config_path,
+        stats,
+        stats_path,
+        phase: TimerPhase::Working,
+        remaining_seconds: total_seconds,
+        total_seconds,
+        is_paused: false,
+        is_away: false,
+        pause_until: None,
+        consecutive_skips: 0,
+        snoozed_minutes: 0,
+        tip_rotation_index: 1,
+        current_tip: initial_tip,
+        notice: None,
+        work_history,
+        unsaved_stats_seconds: 0,
+    }));
+
+    let shared_for_setup = Arc::clone(&shared);
     tauri::Builder::default()
-        .setup(|app| {
-            let data_dir = app
-                .path()
-                .app_data_dir()
-                .unwrap_or_else(|_| PathBuf::from("."));
-            let config_path = data_dir.join("config.json");
-            let stats_path = data_dir.join("statistics.json");
-            let config = AppConfig::load(&config_path);
-            let stats = StatsStore::load(&stats_path);
-            let now = Instant::now();
-            let total_seconds = config.work_minutes.saturating_mul(60);
-            let mut work_history = WorkHistory::default();
-            work_history.resume_work(now);
-
-            let initial_tip = resolve_tip(&config.reminder_text, &config.language, 0);
-            let shared = Arc::new(Mutex::new(InnerState {
-                config,
-                config_path,
-                stats,
-                stats_path,
-                phase: TimerPhase::Working,
-                remaining_seconds: total_seconds,
-                total_seconds,
-                is_paused: false,
-                is_away: false,
-                pause_until: None,
-                consecutive_skips: 0,
-                snoozed_minutes: 0,
-                tip_rotation_index: 1,
-                current_tip: initial_tip,
-                notice: None,
-                work_history,
-                unsaved_stats_seconds: 0,
-            }));
-
-            app.manage(AppState(Arc::clone(&shared)));
-            setup_tray(app.handle(), Arc::clone(&shared))?;
-            spawn_timer_loop(app.handle().clone(), shared);
+        .manage(AppState(shared))
+        .setup(move |app| {
+            setup_tray(app.handle(), Arc::clone(&shared_for_setup))?;
+            spawn_timer_loop(app.handle().clone(), Arc::clone(&shared_for_setup));
             Ok(())
         })
         .on_window_event(|window, event| {
