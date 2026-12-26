@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppConfig, AppSnapshot } from "./types";
 import { t } from "./i18n";
 import { MainView } from "./components/MainView";
@@ -19,10 +20,12 @@ function applyTheme(mode: AppConfig["themeMode"]) {
 }
 
 const App: React.FC = () => {
-  const isOverlay = new URLSearchParams(window.location.search).get("view") === "overlay";
+  const currentWindow = getCurrentWindow();
+  const isOverlay = currentWindow.label.startsWith("overlay-");
   const [tab, setTab] = useState<Tab>("home");
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOverlay) {
@@ -30,16 +33,20 @@ const App: React.FC = () => {
     }
     let unlisten: (() => void) | undefined;
     const init = async () => {
-      const [cfg, snap] = await Promise.all([
-        invoke<AppConfig>("get_config"),
-        invoke<AppSnapshot>("get_snapshot"),
-      ]);
-      setConfig(cfg);
-      setSnapshot(snap);
-      applyTheme(cfg.themeMode);
-      unlisten = await listen<AppSnapshot>("state-update", (event) => {
-        setSnapshot(event.payload);
-      });
+      try {
+        const [cfg, snap] = await Promise.all([
+          invoke<AppConfig>("get_config"),
+          invoke<AppSnapshot>("get_snapshot"),
+        ]);
+        setConfig(cfg);
+        setSnapshot(snap);
+        applyTheme(cfg.themeMode);
+        unlisten = await listen<AppSnapshot>("state-update", (event) => {
+          setSnapshot(event.payload);
+        });
+      } catch (err) {
+        setError(String(err));
+      }
     };
     void init();
     return () => {
@@ -56,6 +63,20 @@ const App: React.FC = () => {
     mq.addEventListener("change", listener);
     return () => mq.removeEventListener("change", listener);
   }, [config?.themeMode]);
+
+  if (error) {
+    return (
+      <div className="overlay-backdrop" style={{ background: "var(--bg)" }}>
+        <div className="overlay-card">
+          <p className="overlay-tip">Project Eye</p>
+          <div className="status-text">{error}</div>
+          <button className="btn btn-primary" onClick={() => void currentWindow.hide()}>
+            Close
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!config || !snapshot) {
     return null;

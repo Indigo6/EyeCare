@@ -122,55 +122,47 @@ fn close_overlay_windows(app: &AppHandle) {
         for label in labels {
             if let Some(win) = app_clone.get_webview_window(&label) {
                 let _ = win.hide();
-                let _ = win.close();
+                if label != "overlay-0" {
+                    let _ = win.close();
+                }
             }
         }
     });
 }
 
 fn show_overlay_windows(app: &AppHandle) {
-    // Always create WebviewWindows off the sync IPC / menu callback thread
-    // to prevent WebView2 initialization deadlocks on Windows.
     let app_clone = app.clone();
     thread::spawn(move || {
-        let old_labels: Vec<String> = app_clone
+        let monitors = app_clone.available_monitors().unwrap_or_default();
+
+        // Reuse pre-created overlay-0 on the primary monitor (zero runtime WebView2 init deadlock).
+        if let Some(win) = app_clone.get_webview_window("overlay-0") {
+            if let Some(primary) = monitors.first() {
+                let _ = win.set_position(Position::Physical(*primary.position()));
+                let _ = win.set_size(Size::Physical(*primary.size()));
+            }
+            let _ = win.set_always_on_top(true);
+            let _ = win.show();
+            let _ = win.unminimize();
+            let _ = win.set_fullscreen(true);
+            let _ = win.set_focus();
+        }
+
+        // Extra monitors (if any): close stale windows and create fresh ones using plain index.html.
+        let extra_labels: Vec<String> = app_clone
             .webview_windows()
             .keys()
-            .filter(|k| k.starts_with("overlay-"))
+            .filter(|k| k.starts_with("overlay-") && k.as_str() != "overlay-0")
             .cloned()
             .collect();
-        for label in old_labels {
+        for label in extra_labels {
             if let Some(win) = app_clone.get_webview_window(&label) {
                 let _ = win.hide();
                 let _ = win.close();
             }
         }
 
-        let monitors = app_clone.available_monitors().unwrap_or_default();
-        if monitors.is_empty() {
-            if let Ok(win) = WebviewWindowBuilder::new(
-                &app_clone,
-                "overlay-0",
-                WebviewUrl::App("index.html?view=overlay".into()),
-            )
-            .title("Project Eye Break")
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .visible(false)
-            .fullscreen(true)
-            .build()
-            {
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
-            return;
-        }
-
-        for (idx, monitor) in monitors.iter().enumerate() {
+        for (idx, monitor) in monitors.iter().enumerate().skip(1) {
             let label = format!("overlay-{}", idx);
             let scale = monitor.scale_factor();
             let pos = monitor.position();
@@ -183,11 +175,11 @@ fn show_overlay_windows(app: &AppHandle) {
             let builder = WebviewWindowBuilder::new(
                 &app_clone,
                 &label,
-                WebviewUrl::App("index.html?view=overlay".into()),
+                WebviewUrl::App("index.html".into()),
             )
             .title("Project Eye Break")
             .decorations(false)
-            .transparent(true)
+            .transparent(false)
             .shadow(false)
             .always_on_top(true)
             .skip_taskbar(true)
@@ -200,9 +192,6 @@ fn show_overlay_windows(app: &AppHandle) {
                 let _ = win.set_position(Position::Physical(*pos));
                 let _ = win.set_size(Size::Physical(*size));
                 let _ = win.show();
-                if idx == 0 {
-                    let _ = win.set_focus();
-                }
             }
         }
     });
@@ -680,7 +669,7 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if window.label() == "main" {
+            if window.label() == "main" || window.label() == "overlay-0" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();

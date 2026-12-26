@@ -20,6 +20,19 @@
         "minHeight": 500,
         "center": true,
         "resizable": true
+      },
+      {
+        "label": "overlay-0",
+        "title": "Project Eye Break",
+        "url": "index.html",
+        "visible": false,
+        "decorations": false,
+        "transparent": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "shadow": false,
+        "fullscreen": true
       }
     ],
     "security": {

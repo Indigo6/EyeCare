@@ -40,8 +40,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ snapshot, config }) =>
 
   const backdropColor =
     document.documentElement.dataset.theme === "dark"
-      ? `rgba(17, 22, 25, ${Math.max(0.45, config.overlayOpacity * 0.72)})`
-      : `rgba(232, 240, 235, ${Math.max(0.45, config.overlayOpacity * 0.72)})`;
+      ? "linear-gradient(145deg, #10171a 0%, #162125 100%)"
+      : "linear-gradient(145deg, #e5f0e9 0%, #f3f7f4 100%)";
 
   const ringTotal = snapshot.phase === "waitingForRest" ? config.restSeconds : snapshot.totalSeconds;
   const ringRemaining = snapshot.phase === "waitingForRest" ? config.restSeconds : snapshot.remainingSeconds;
