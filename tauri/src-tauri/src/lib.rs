@@ -111,64 +111,101 @@ fn show_main_window(app: &AppHandle) {
 }
 
 fn close_overlay_windows(app: &AppHandle) {
-    let labels: Vec<String> = app
-        .webview_windows()
-        .keys()
-        .filter(|k| k.starts_with("overlay-"))
-        .cloned()
-        .collect();
-    for label in labels {
-        if let Some(win) = app.get_webview_window(&label) {
-            let _ = win.close();
+    let app_clone = app.clone();
+    thread::spawn(move || {
+        let labels: Vec<String> = app_clone
+            .webview_windows()
+            .keys()
+            .filter(|k| k.starts_with("overlay-"))
+            .cloned()
+            .collect();
+        for label in labels {
+            if let Some(win) = app_clone.get_webview_window(&label) {
+                let _ = win.hide();
+                let _ = win.close();
+            }
         }
-    }
+    });
 }
 
 fn show_overlay_windows(app: &AppHandle) {
-    close_overlay_windows(app);
-    let monitors = app.available_monitors().unwrap_or_default();
-    if monitors.is_empty() {
-        if let Ok(win) = WebviewWindowBuilder::new(
-            app,
-            "overlay-0",
-            WebviewUrl::App("index.html?view=overlay".into()),
-        )
-        .title("Project Eye Break")
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .fullscreen(true)
-        .build()
-        {
-            let _ = win.set_focus();
-        }
-        return;
-    }
-
-    for (idx, monitor) in monitors.iter().enumerate() {
-        let label = format!("overlay-{}", idx);
-        let builder = WebviewWindowBuilder::new(
-            app,
-            &label,
-            WebviewUrl::App("index.html?view=overlay".into()),
-        )
-        .title("Project Eye Break")
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .resizable(false);
-
-        if let Ok(win) = builder.build() {
-            let _ = win.set_position(Position::Physical(*monitor.position()));
-            let _ = win.set_size(Size::Physical(*monitor.size()));
-            let _ = win.show();
-            if idx == 0 {
-                let _ = win.set_focus();
+    // Always create WebviewWindows off the sync IPC / menu callback thread
+    // to prevent WebView2 initialization deadlocks on Windows.
+    let app_clone = app.clone();
+    thread::spawn(move || {
+        let old_labels: Vec<String> = app_clone
+            .webview_windows()
+            .keys()
+            .filter(|k| k.starts_with("overlay-"))
+            .cloned()
+            .collect();
+        for label in old_labels {
+            if let Some(win) = app_clone.get_webview_window(&label) {
+                let _ = win.hide();
+                let _ = win.close();
             }
         }
-    }
+
+        let monitors = app_clone.available_monitors().unwrap_or_default();
+        if monitors.is_empty() {
+            if let Ok(win) = WebviewWindowBuilder::new(
+                &app_clone,
+                "overlay-0",
+                WebviewUrl::App("index.html?view=overlay".into()),
+            )
+            .title("Project Eye Break")
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .visible(false)
+            .fullscreen(true)
+            .build()
+            {
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
+            return;
+        }
+
+        for (idx, monitor) in monitors.iter().enumerate() {
+            let label = format!("overlay-{}", idx);
+            let scale = monitor.scale_factor();
+            let pos = monitor.position();
+            let size = monitor.size();
+            let logical_x = pos.x as f64 / scale;
+            let logical_y = pos.y as f64 / scale;
+            let logical_w = size.width as f64 / scale;
+            let logical_h = size.height as f64 / scale;
+
+            let builder = WebviewWindowBuilder::new(
+                &app_clone,
+                &label,
+                WebviewUrl::App("index.html?view=overlay".into()),
+            )
+            .title("Project Eye Break")
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .visible(false)
+            .position(logical_x, logical_y)
+            .inner_size(logical_w, logical_h);
+
+            if let Ok(win) = builder.build() {
+                let _ = win.set_position(Position::Physical(*pos));
+                let _ = win.set_size(Size::Physical(*size));
+                let _ = win.show();
+                if idx == 0 {
+                    let _ = win.set_focus();
+                }
+            }
+        }
+    });
 }
 
 fn emit_snapshot(app: &AppHandle, shared: &Arc<Mutex<InnerState>>) {
@@ -510,11 +547,9 @@ fn spawn_timer_loop(app: AppHandle, shared: Arc<Mutex<InnerState>>) {
         };
 
         if open_overlay {
-            let app_clone = app.clone();
-            let _ = app.run_on_main_thread(move || show_overlay_windows(&app_clone));
+            show_overlay_windows(&app);
         } else if close_overlay {
-            let app_clone = app.clone();
-            let _ = app.run_on_main_thread(move || close_overlay_windows(&app_clone));
+            close_overlay_windows(&app);
         }
         let _ = app.emit("state-update", snapshot);
     });

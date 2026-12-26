@@ -385,6 +385,7 @@ body.overlay-mode #root {
 }
 
 .overlay-card {
+  position: relative;
   width: min(640px, 100%);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -396,6 +397,29 @@ body.overlay-mode #root {
   flex-direction: column;
   align-items: center;
   gap: 18px;
+}
+
+.overlay-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.overlay-close-btn:hover {
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .overlay-tip {

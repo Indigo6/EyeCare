@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { AppConfig, AppSnapshot } from "../types";
 import { formatClock, t } from "../i18n";
@@ -22,6 +22,22 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ snapshot, config }) =>
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (confirmingSkip) {
+          setConfirmingSkip(false);
+        } else if (snapshot.phase === "waitingForRest" && !config.disableSkip) {
+          void handleSkip(false);
+        } else if (snapshot.phase === "restFinished") {
+          void invoke("confirm_rest_finished");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmingSkip, snapshot.phase, config.disableSkip]);
+
   const backdropColor =
     document.documentElement.dataset.theme === "dark"
       ? `rgba(17, 22, 25, ${Math.max(0.45, config.overlayOpacity * 0.72)})`
@@ -33,6 +49,20 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ snapshot, config }) =>
   return (
     <div className="overlay-backdrop" style={{ background: backdropColor }}>
       <div className="overlay-card">
+        {!config.disableSkip && (
+          <button
+            className="overlay-close-btn"
+            aria-label="Close"
+            onClick={() =>
+              void invoke(
+                snapshot.phase === "restFinished" ? "confirm_rest_finished" : "snooze_rest",
+                snapshot.phase === "restFinished" ? {} : { minutes: 1 }
+              )
+            }
+          >
+            ×
+          </button>
+        )}
         <p className="overlay-tip">
           {snapshot.phase === "restFinished" ? s.restFinishedTitle : snapshot.currentTip}
         </p>
