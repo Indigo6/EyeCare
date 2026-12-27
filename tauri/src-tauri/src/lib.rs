@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Position, Size, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 struct InnerState {
     config: AppConfig,
@@ -184,7 +185,7 @@ fn show_overlay_windows(app: &AppHandle) {
                 &label,
                 WebviewUrl::App("index.html".into()),
             )
-            .title("Project Eye Break")
+            .title("EyeCare Break")
             .decorations(false)
             .transparent(false)
             .shadow(false)
@@ -240,6 +241,12 @@ fn save_config(
             guard.reset_to_work(Instant::now());
         }
     }
+    let autolaunch = app.autolaunch();
+    if config.autostart_enabled {
+        let _ = autolaunch.enable();
+    } else {
+        let _ = autolaunch.disable();
+    }
     emit_snapshot(&app, &state.0);
     Ok(config)
 }
@@ -257,7 +264,7 @@ fn export_stats_csv(app: AppHandle, state: State<'_, AppState>) -> Result<String
         .download_dir()
         .or_else(|_| app.path().app_data_dir())
         .map_err(|e| e.to_string())?;
-    let file_path = dir.join("ProjectEye-statistics.csv");
+    let file_path = dir.join("EyeCare-statistics.csv");
     let csv = {
         let guard = state.0.lock().unwrap();
         guard.stats.to_csv()
@@ -575,7 +582,7 @@ fn setup_tray(app: &AppHandle, shared: Arc<Mutex<InnerState>>) -> tauri::Result<
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Project Eye")
+        .tooltip("EyeCare")
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_main_window(app),
@@ -644,19 +651,38 @@ fn default_data_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
         if let Some(appdata) = std::env::var_os("APPDATA") {
-            return PathBuf::from(appdata).join("com.indigo6.projecteye");
+            let base = PathBuf::from(appdata);
+            let target = base.join("com.indigo6.eyecare");
+            let legacy = base.join("com.indigo6.projecteye");
+            migrate_legacy_data_dir(&legacy, &target);
+            return target;
         }
     }
     #[cfg(target_os = "macos")]
     {
         if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home)
-                .join("Library")
-                .join("Application Support")
-                .join("com.indigo6.projecteye");
+            let base = PathBuf::from(home).join("Library").join("Application Support");
+            let target = base.join("com.indigo6.eyecare");
+            let legacy = base.join("com.indigo6.projecteye");
+            migrate_legacy_data_dir(&legacy, &target);
+            return target;
         }
     }
     PathBuf::from(".")
+}
+
+fn migrate_legacy_data_dir(legacy: &PathBuf, target: &PathBuf) {
+    if !legacy.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(target);
+    for file in ["config.json", "statistics.json"] {
+        let src = legacy.join(file);
+        let dst = target.join(file);
+        if src.exists() && !dst.exists() {
+            let _ = std::fs::copy(&src, &dst);
+        }
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -694,6 +720,10 @@ pub fn run() {
 
     let shared_for_setup = Arc::clone(&shared);
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![]),
+        ))
         .manage(AppState(shared))
         .setup(move |app| {
             setup_tray(app.handle(), Arc::clone(&shared_for_setup))?;
@@ -727,5 +757,5 @@ pub fn run() {
             mark_rest_now,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Project Eye");
+        .expect("error while running EyeCare");
 }

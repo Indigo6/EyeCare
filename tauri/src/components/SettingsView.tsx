@@ -57,6 +57,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onSaved }) =
           />
         </div>
         <div className="field-row">
+          <span className="field-label">{s.autostart}</span>
+          <input
+            type="checkbox"
+            checked={draft.autostartEnabled}
+            onChange={(e) => update("autostartEnabled", e.target.checked)}
+          />
+        </div>
+        <div className="field-row">
+          <span className="field-label">{s.soundEnabled}</span>
+          <input
+            type="checkbox"
+            checked={draft.soundEnabled}
+            onChange={(e) => update("soundEnabled", e.target.checked)}
+          />
+        </div>
+        <div className="field-row">
           <span className="field-label">{s.workMinutes}</span>
           <input
             className="field-input"

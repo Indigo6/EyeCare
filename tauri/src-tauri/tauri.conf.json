@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Project Eye",
+  "productName": "EyeCare",
   "version": "2.0.0",
-  "identifier": "com.indigo6.projecteye",
+  "identifier": "com.indigo6.eyecare",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Project Eye",
+        "title": "EyeCare",
         "width": 760,
         "height": 600,
         "minWidth": 620,
@@ -23,7 +23,7 @@
       },
       {
         "label": "overlay-0",
-        "title": "Project Eye Break",
+        "title": "EyeCare Break",
         "url": "index.html",
         "visible": false,
         "decorations": false,

@@ -9,6 +9,7 @@ import { MainView } from "./components/MainView";
 import { SettingsView } from "./components/SettingsView";
 import { StatsView } from "./components/StatsView";
 import { OverlayView } from "./components/OverlayView";
+import { playChime } from "./sound";
 import "./styles.css";
 
 type Tab = "home" | "stats" | "settings";
@@ -26,6 +27,12 @@ const App: React.FC = () => {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const prevPhaseRef = React.useRef<AppSnapshot["phase"] | null>(null);
+  const soundEnabledRef = React.useRef<boolean>(true);
+
+  useEffect(() => {
+    soundEnabledRef.current = config?.soundEnabled ?? true;
+  }, [config?.soundEnabled]);
 
   useEffect(() => {
     if (isOverlay) {
@@ -40,9 +47,23 @@ const App: React.FC = () => {
         ]);
         setConfig(cfg);
         setSnapshot(snap);
+        prevPhaseRef.current = snap.phase;
+        soundEnabledRef.current = cfg.soundEnabled;
         applyTheme(cfg.themeMode);
         unlisten = await listen<AppSnapshot>("state-update", (event) => {
-          setSnapshot(event.payload);
+          const next = event.payload;
+          if (!isOverlay && soundEnabledRef.current) {
+            const prev = prevPhaseRef.current;
+            if (prev && prev !== next.phase) {
+              if (next.phase === "resting") {
+                playChime("start");
+              } else if (next.phase === "restFinished") {
+                playChime("end");
+              }
+            }
+          }
+          prevPhaseRef.current = next.phase;
+          setSnapshot(next);
         });
       } catch (err) {
         setError(String(err));
@@ -68,7 +89,7 @@ const App: React.FC = () => {
     return (
       <div className="overlay-backdrop" style={{ background: "var(--bg)" }}>
         <div className="overlay-card">
-          <p className="overlay-tip">Project Eye</p>
+          <p className="overlay-tip">EyeCare</p>
           <div className="status-text">{error}</div>
           <button className="btn btn-primary" onClick={() => void currentWindow.hide()}>
             Close

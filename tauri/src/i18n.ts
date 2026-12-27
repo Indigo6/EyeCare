@@ -1,7 +1,7 @@
 export type Lang = "zh" | "en";
 
 const zh = {
-  appName: "Project Eye",
+  appName: "EyeCare",
   modeLabel: "20-20-20 护眼模式",
   navHome: "主页",
   navStats: "统计",
@@ -27,6 +27,8 @@ const zh = {
   minutesUnit: "分钟",
   secondsUnit: "秒",
   trayHint: "关闭窗口后仍在系统托盘运行，随时可点击托盘图标恢复。",
+  autostart: "开机自动启动",
+  soundEnabled: "休息开始/结束播放柔和提示音",
   startRest: "开始休息",
   skip: "跳过",
   snoozePrefix: "延后",
@@ -83,7 +85,7 @@ const zh = {
 };
 
 const en: typeof zh = {
-  appName: "Project Eye",
+  appName: "EyeCare",
   modeLabel: "20-20-20 Eye Care",
   navHome: "Home",
   navStats: "Stats",
@@ -108,7 +110,9 @@ const en: typeof zh = {
   timesUnit: "",
   minutesUnit: "m",
   secondsUnit: "s",
-  trayHint: "Closing this window keeps Project Eye running in the system tray.",
+  trayHint: "Closing this window keeps EyeCare running in the system tray.",
+  autostart: "Launch at startup",
+  soundEnabled: "Play gentle chime on break start/end",
   startRest: "Start Break",
   skip: "Skip",
   snoozePrefix: "Snooze",

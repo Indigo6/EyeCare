@@ -28,6 +28,7 @@ pub struct AppConfig {
     pub overlay_opacity: f64,
     pub language: String, // "zh" | "en"
     pub sound_enabled: bool,
+    pub autostart_enabled: bool,
 }
 
 impl Default for AppConfig {
@@ -52,6 +53,7 @@ impl Default for AppConfig {
             overlay_opacity: 0.92,
             language: "zh".to_string(),
             sound_enabled: true,
+            autostart_enabled: false,
         }
     }
 }

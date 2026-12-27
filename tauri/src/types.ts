@@ -20,6 +20,7 @@ export interface AppConfig {
   overlayOpacity: number;
   language: "zh" | "en";
   soundEnabled: boolean;
+  autostartEnabled: boolean;
 }
 
 export interface AppSnapshot {
