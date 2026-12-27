@@ -6,7 +6,7 @@
 
 ## 下载安装
 
-前往 [Releases](https://github.com/Indigo6/ProjectEye/releases) 下载对应平台产物：
+前往 [Releases](https://github.com/Indigo6/EyeCare/releases) 下载对应平台产物：
 
 - **Windows x86_64**：`project-eye.exe`（便携版，约 3.5 MB，双击即用）或 NSIS 安装包
 - **macOS Apple Silicon**：`.dmg` 磁盘映像
@@ -52,7 +52,7 @@ cargo test
   - `tauri/src/`：React + TypeScript + Vite 前端
   - `tauri/src-tauri/src/`：Rust 核心（`state.rs`、`policy.rs`、`config.rs`、`stats.rs`、`platform.rs`、`lib.rs`）
 - `docs/reminder-improvement-research.md`：护眼提醒行为设计调研文档
-- 旧版 v1.x（WPF / Swift）代码已归档至 [`v1-legacy`](https://github.com/Indigo6/ProjectEye/tree/v1-legacy) 标签
+- 旧版 v1.x（WPF / Swift）代码已归档至 [`v1-legacy`](https://github.com/Indigo6/EyeCare/tree/v1-legacy) 标签
 
 ## 开源许可
 
