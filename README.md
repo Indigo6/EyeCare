@@ -18,6 +18,7 @@
 - **统一双端架构**：核心计时、策略、配置、统计与 UI 共用一套代码（`tauri/`），体积小、内存低
 - **秒开无闪白提醒**：主屏休息遮罩随应用启动预创建（默认隐藏），触发时直接显示，支持多显示器覆盖
 - **渐进式防跳过**：默认第 1 次允许跳过、第 2 次起二次确认、第 4 次自动开始减半短休息（均可在设置调整或关闭）
+- **动态休息时长**：每累计工作 30 分钟对应休息 90 秒（不足 1 秒向上取整），且不低于设置中的最低休息时长；跳过、延后保留累计时间，完成休息或“我刚休息过”后清零
 - **灵活延后**：支持 1 / 5 / 15 / 30 分钟延后，不计入跳过次数
 - **智能免打扰**：全局键鼠空闲离开检测（Windows `GetLastInputInfo` / macOS `CGEventSource`）、前台全屏跳过与常见会议软件一键白名单
 - **护眼视觉与统计**：柔和护眼绿浅色 + 低蓝光深色主题（支持跟随系统）、环形倒计时进度条、5 组内置护眼动作轮换、连续达标天数（Streak）、近 7 日记录与 CSV 导出
@@ -50,8 +51,8 @@ cargo test
 - `tauri/`：v2.0.0 统一 Tauri 2 应用（当前主力版本）
   - `tauri/src/`：React + TypeScript + Vite 前端
   - `tauri/src-tauri/src/`：Rust 核心（`state.rs`、`policy.rs`、`config.rs`、`stats.rs`、`platform.rs`、`lib.rs`）
-- `src/`、`macos/`：v1.x 旧版原生 WPF（Windows）与 Swift（macOS）代码，暂留作对照参考
 - `docs/reminder-improvement-research.md`：护眼提醒行为设计调研文档
+- 旧版 v1.x（WPF / Swift）代码已归档至 [`v1-legacy`](https://github.com/Indigo6/ProjectEye/tree/v1-legacy) 标签
 
 ## 开源许可
 

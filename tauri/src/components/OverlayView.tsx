@@ -43,8 +43,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({ snapshot, config }) =>
       ? "linear-gradient(145deg, #10171a 0%, #162125 100%)"
       : "linear-gradient(145deg, #e5f0e9 0%, #f3f7f4 100%)";
 
-  const ringTotal = snapshot.phase === "waitingForRest" ? config.restSeconds : snapshot.totalSeconds;
-  const ringRemaining = snapshot.phase === "waitingForRest" ? config.restSeconds : snapshot.remainingSeconds;
+  const ringTotal = snapshot.totalSeconds > 0 ? snapshot.totalSeconds : config.restSeconds;
+  const ringRemaining = snapshot.totalSeconds > 0 ? snapshot.remainingSeconds : config.restSeconds;
 
   return (
     <div className="overlay-backdrop" style={{ background: backdropColor }}>

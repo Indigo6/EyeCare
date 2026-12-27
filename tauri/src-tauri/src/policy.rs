@@ -67,6 +67,14 @@ pub fn short_rest_seconds(normal_rest_seconds: u32) -> u32 {
     normal_rest_seconds.min(half.max(MIN_SHORT_REST_SECONDS))
 }
 
+/// Scales break duration at 90 seconds per 30 minutes of recorded work (1s per 20s),
+/// rounding up to the nearest whole second, and never below `minimum_rest_seconds`.
+pub fn recommended_rest_seconds(known_work_seconds: u64, minimum_rest_seconds: u32) -> u32 {
+    let scaled = known_work_seconds.saturating_add(19) / 20;
+    let clamped = scaled.min(u32::MAX as u64) as u32;
+    clamped.max(minimum_rest_seconds)
+}
+
 pub fn resolve_tip(configured: &str, language: &str, rotation_index: usize) -> String {
     let trimmed = configured.trim();
     if !trimmed.is_empty()
@@ -130,6 +138,17 @@ mod tests {
         assert_eq!(short_rest_seconds(12), 10);
         assert_eq!(short_rest_seconds(8), 8);
         assert_eq!(short_rest_seconds(0), 10);
+    }
+
+    #[test]
+    fn recommended_rest_scales_90s_per_30m() {
+        assert_eq!(recommended_rest_seconds(0, 20), 20);
+        assert_eq!(recommended_rest_seconds(1, 20), 20);
+        assert_eq!(recommended_rest_seconds(401, 20), 21);
+        assert_eq!(recommended_rest_seconds(1800, 20), 90);
+        assert_eq!(recommended_rest_seconds(2700, 20), 135);
+        assert_eq!(recommended_rest_seconds(3600, 20), 180);
+        assert_eq!(recommended_rest_seconds(1800, 120), 120);
     }
 
     #[test]

@@ -5,7 +5,10 @@ mod state;
 mod stats;
 
 use config::AppConfig;
-use policy::{decide_skip, is_idle_away, merge_unique_processes, resolve_tip, short_rest_seconds, SkipDecision, MEETING_PROCESS_PRESETS};
+use policy::{
+    decide_skip, is_idle_away, merge_unique_processes, recommended_rest_seconds, resolve_tip,
+    short_rest_seconds, SkipDecision, MEETING_PROCESS_PRESETS,
+};
 use state::{AppSnapshot, TimerPhase, WorkHistory};
 use stats::{StatsStore, StatsSummary};
 use std::path::PathBuf;
@@ -83,16 +86,20 @@ impl InnerState {
         );
         self.tip_rotation_index = self.tip_rotation_index.wrapping_add(1);
         self.notice = None;
+        let duration = recommended_rest_seconds(
+            self.work_history.known_seconds(now),
+            self.config.rest_seconds,
+        );
         if self.config.ask_before_rest {
             self.phase = TimerPhase::WaitingForRest;
-            self.total_seconds = self.config.rest_seconds;
-            self.remaining_seconds = self.config.rest_seconds;
+            self.total_seconds = duration;
+            self.remaining_seconds = duration;
             self.work_history.pause_work(now);
             true
         } else {
             self.phase = TimerPhase::Resting;
-            self.total_seconds = self.config.rest_seconds;
-            self.remaining_seconds = self.config.rest_seconds;
+            self.total_seconds = duration;
+            self.remaining_seconds = duration;
             self.consecutive_skips = 0;
             self.work_history.begin_rest(now);
             true
@@ -331,14 +338,18 @@ fn trigger_rest_now(app: AppHandle, state: State<'_, AppState>) {
 fn begin_rest(app: AppHandle, state: State<'_, AppState>) {
     {
         let mut guard = state.0.lock().unwrap();
-        let duration = guard.config.rest_seconds;
+        let now = Instant::now();
+        let duration = recommended_rest_seconds(
+            guard.work_history.known_seconds(now),
+            guard.config.rest_seconds,
+        );
         guard.phase = TimerPhase::Resting;
         guard.total_seconds = duration;
         guard.remaining_seconds = duration;
         guard.consecutive_skips = 0;
         guard.snoozed_minutes = 0;
         guard.notice = None;
-        guard.work_history.begin_rest(Instant::now());
+        guard.work_history.begin_rest(now);
     }
     emit_snapshot(&app, &state.0);
 }
@@ -374,7 +385,11 @@ fn request_skip(app: AppHandle, state: State<'_, AppState>, confirmed: bool) -> 
         );
         match decision {
             SkipDecision::AutoShortRest => {
-                let short_secs = short_rest_seconds(guard.config.rest_seconds);
+                let normal = recommended_rest_seconds(
+                    guard.work_history.known_seconds(now),
+                    guard.config.rest_seconds,
+                );
+                let short_secs = short_rest_seconds(normal);
                 guard.phase = TimerPhase::Resting;
                 guard.total_seconds = short_secs;
                 guard.remaining_seconds = short_secs;
