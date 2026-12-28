@@ -154,15 +154,27 @@ fn show_overlay_windows(app: &AppHandle) {
                 let _ = win.set_size(Size::Physical(*primary.size()));
             }
             let _ = win.set_always_on_top(true);
-            #[cfg(target_os = "macos")]
-            let _ = win.set_visible_on_all_workspaces(true);
             let _ = win.show();
             let _ = win.unminimize();
-            // On macOS, avoid entering a native fullscreen Space for the overlay so hiding it
-            // immediately returns the user to their desktop instead of a black Space.
+            // On macOS, avoid entering a native fullscreen Space (which leaves a black Space on hide).
+            // Instead elevate the borderless window above the menu bar & Dock and span the full screen frame.
+            #[cfg(target_os = "macos")]
+            {
+                let win_for_main = win.clone();
+                let _ = app_clone.run_on_main_thread(move || {
+                    if let Ok(ns_window) = win_for_main.ns_window() {
+                        unsafe {
+                            platform::configure_macos_overlay(ns_window, true);
+                        }
+                    }
+                    let _ = win_for_main.set_focus();
+                });
+            }
             #[cfg(not(target_os = "macos"))]
-            let _ = win.set_fullscreen(true);
-            let _ = win.set_focus();
+            {
+                let _ = win.set_fullscreen(true);
+                let _ = win.set_focus();
+            }
         }
 
         // Extra monitors (if any): close stale windows and create fresh ones using plain index.html.
@@ -209,6 +221,17 @@ fn show_overlay_windows(app: &AppHandle) {
                 let _ = win.set_position(Position::Physical(*pos));
                 let _ = win.set_size(Size::Physical(*size));
                 let _ = win.show();
+                #[cfg(target_os = "macos")]
+                {
+                    let win_for_main = win.clone();
+                    let _ = app_clone.run_on_main_thread(move || {
+                        if let Ok(ns_window) = win_for_main.ns_window() {
+                            unsafe {
+                                platform::configure_macos_overlay(ns_window, false);
+                            }
+                        }
+                    });
+                }
             }
         }
     });

@@ -213,6 +213,95 @@ pub fn is_foreground_fullscreen() -> bool {
     false
 }
 
+/// Elevates a borderless macOS overlay NSWindow above the menu bar and Dock
+/// without entering a native macOS Fullscreen Space (avoids black Space on hide).
+/// Must be called on the main thread.
+#[cfg(target_os = "macos")]
+pub unsafe fn configure_macos_overlay(ns_window_ptr: *mut std::ffi::c_void, is_primary: bool) {
+    use std::ffi::{c_char, c_void};
+
+    if ns_window_ptr.is_null() {
+        return;
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+
+    #[link(name = "objc", kind = "dylib")]
+    extern "C" {
+        fn objc_getClass(name: *const c_char) -> *mut c_void;
+        fn sel_registerName(name: *const c_char) -> *mut c_void;
+        fn objc_msgSend();
+    }
+
+    let sel_set_level = sel_registerName(b"setLevel:\0".as_ptr() as *const c_char);
+    let sel_set_collection_behavior =
+        sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char);
+    let sel_screen = sel_registerName(b"screen\0".as_ptr() as *const c_char);
+    let sel_main_screen = sel_registerName(b"mainScreen\0".as_ptr() as *const c_char);
+    let sel_frame = sel_registerName(b"frame\0".as_ptr() as *const c_char);
+    let sel_set_frame_display =
+        sel_registerName(b"setFrame:display:\0".as_ptr() as *const c_char);
+
+    let msg_set_level: unsafe extern "C" fn(*mut c_void, *mut c_void, isize) =
+        std::mem::transmute(objc_msgSend as *const ());
+    let msg_set_behavior: unsafe extern "C" fn(*mut c_void, *mut c_void, usize) =
+        std::mem::transmute(objc_msgSend as *const ());
+    let msg_get_obj: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void =
+        std::mem::transmute(objc_msgSend as *const ());
+    let msg_set_frame_display: unsafe extern "C" fn(*mut c_void, *mut c_void, CGRect, u8) =
+        std::mem::transmute(objc_msgSend as *const ());
+
+    // NSScreenSaverWindowLevel (1000) covers both the menu bar (24) and Dock (20).
+    const NS_SCREEN_SAVER_WINDOW_LEVEL: isize = 1000;
+    // CanJoinAllSpaces | Stationary | IgnoresCycle | FullScreenAuxiliary
+    const COLLECTION_BEHAVIOR: usize = (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8);
+
+    msg_set_level(ns_window_ptr, sel_set_level, NS_SCREEN_SAVER_WINDOW_LEVEL);
+    msg_set_behavior(
+        ns_window_ptr,
+        sel_set_collection_behavior,
+        COLLECTION_BEHAVIOR,
+    );
+
+    #[cfg(target_arch = "aarch64")]
+    {
+        let msg_get_rect: unsafe extern "C" fn(*mut c_void, *mut c_void) -> CGRect =
+            std::mem::transmute(objc_msgSend as *const ());
+        let mut screen = msg_get_obj(ns_window_ptr, sel_screen);
+        if screen.is_null() && is_primary {
+            let ns_screen_cls = objc_getClass(b"NSScreen\0".as_ptr() as *const c_char);
+            if !ns_screen_cls.is_null() {
+                screen = msg_get_obj(ns_screen_cls, sel_main_screen);
+            }
+        }
+        if !screen.is_null() {
+            let full_frame = msg_get_rect(screen, sel_frame);
+            if full_frame.size.width > 0.0 && full_frame.size.height > 0.0 {
+                msg_set_frame_display(ns_window_ptr, sel_set_frame_display, full_frame, 1);
+            }
+        }
+    }
+}
+
 /// Checks whether any allowlisted process name is currently running (case-insensitive substring/stem match).
 pub fn is_allowlisted_process_running(allowlist: &[String]) -> bool {
     if allowlist.is_empty() {
