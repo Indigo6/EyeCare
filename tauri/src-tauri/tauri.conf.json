@@ -31,8 +31,7 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "resizable": false,
-        "shadow": false,
-        "fullscreen": true
+        "shadow": false
       }
     ],
     "security": {

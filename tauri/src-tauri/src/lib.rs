@@ -129,6 +129,10 @@ fn close_overlay_windows(app: &AppHandle) {
             .collect();
         for label in labels {
             if let Some(win) = app_clone.get_webview_window(&label) {
+                // On macOS, hiding a window inside a native fullscreen Space leaves a black Space.
+                if win.is_fullscreen().unwrap_or(false) {
+                    let _ = win.set_fullscreen(false);
+                }
                 let _ = win.hide();
                 if label != "overlay-0" {
                     let _ = win.close();
@@ -150,8 +154,13 @@ fn show_overlay_windows(app: &AppHandle) {
                 let _ = win.set_size(Size::Physical(*primary.size()));
             }
             let _ = win.set_always_on_top(true);
+            #[cfg(target_os = "macos")]
+            let _ = win.set_visible_on_all_workspaces(true);
             let _ = win.show();
             let _ = win.unminimize();
+            // On macOS, avoid entering a native fullscreen Space for the overlay so hiding it
+            // immediately returns the user to their desktop instead of a black Space.
+            #[cfg(not(target_os = "macos"))]
             let _ = win.set_fullscreen(true);
             let _ = win.set_focus();
         }
@@ -734,6 +743,9 @@ pub fn run() {
             if window.label() == "main" || window.label() == "overlay-0" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
+                    if window.is_fullscreen().unwrap_or(false) {
+                        let _ = window.set_fullscreen(false);
+                    }
                     let _ = window.hide();
                 }
             }
