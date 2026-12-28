@@ -8,7 +8,7 @@ pub const DEFAULT_AUTO_REST_SKIP_THRESHOLD: u32 = 4;
 pub const DEFAULT_REST_TIPS_ZH: &[&str] = &[
     "身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！",
     "把视线移向至少 6 米外的固定目标，慢慢完整地眨眼 10 次，滋润泪膜。",
-    "离开屏幕 20 秒：先闭眼深呼吸 3 次，再向窗外远方放松睫状肌。",
+    "离开屏幕片刻：先闭眼深呼吸 3 次，再向窗外远方放松睫状肌。",
     "让眼球顺时针、逆时针各缓慢画圈 3 次，随后起身伸展肩颈。",
     "站起来喝口水，看看远处的绿植或建筑轮廓，缓解连续盯屏疲劳。",
 ];
@@ -16,7 +16,7 @@ pub const DEFAULT_REST_TIPS_ZH: &[&str] = &[
 pub const DEFAULT_REST_TIPS_EN: &[&str] = &[
     "Your health matters more than work. Stand up and look into the distance!",
     "Focus on a fixed object at least 20 ft (6 m) away and slowly blink 10 times.",
-    "Step away for 20 seconds: close your eyes, take 3 deep breaths, then look outside.",
+    "Step away from the screen: close your eyes, take 3 deep breaths, then look outside.",
     "Gently roll your eyes clockwise and counter-clockwise 3 times, then stretch your neck.",
     "Take a sip of water and look at distant greenery or buildings to relax eye strain.",
 ];

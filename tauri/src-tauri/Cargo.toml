@@ -1,7 +1,7 @@
 [package]
 name = "eyecare"
 version = "2.0.0"
-description = "EyeCare - Cross-platform 20-20-20 eye-care reminder app built with Tauri 2"
+description = "EyeCare - Cross-platform 30-90 eye-care reminder app built with Tauri 2"
 authors = ["Indigo6"]
 edition = "2021"
 

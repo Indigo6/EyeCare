@@ -80,7 +80,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onSaved }) =
             min={1}
             max={240}
             value={draft.workMinutes}
-            onChange={(e) => update("workMinutes", Number(e.target.value) || 20)}
+            onChange={(e) => update("workMinutes", Number(e.target.value) || 30)}
           />
         </div>
         <div className="field-row">
@@ -91,7 +91,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ config, onSaved }) =
             min={5}
             max={3600}
             value={draft.restSeconds}
-            onChange={(e) => update("restSeconds", Number(e.target.value) || 20)}
+            onChange={(e) => update("restSeconds", Number(e.target.value) || 90)}
           />
         </div>
         <div className="field-row">

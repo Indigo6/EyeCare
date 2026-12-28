@@ -2,7 +2,7 @@ export type Lang = "zh" | "en";
 
 const zh = {
   appName: "EyeCare",
-  modeLabel: "20-20-20 护眼模式",
+  modeLabel: "30-90 护眼模式",
   navHome: "主页",
   navStats: "统计",
   navSettings: "设置",
@@ -86,7 +86,7 @@ const zh = {
 
 const en: typeof zh = {
   appName: "EyeCare",
-  modeLabel: "20-20-20 Eye Care",
+  modeLabel: "30-90 Eye Care",
   navHome: "Home",
   navStats: "Stats",
   navSettings: "Settings",

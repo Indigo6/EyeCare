@@ -34,8 +34,8 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            work_minutes: 20,
-            rest_seconds: 20,
+            work_minutes: 30,
+            rest_seconds: 90,
             reminders_enabled: true,
             leave_detection_enabled: true,
             idle_threshold_seconds: 300,
