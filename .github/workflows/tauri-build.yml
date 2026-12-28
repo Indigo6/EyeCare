@@ -81,6 +81,45 @@ jobs:
         working-directory: tauri
         run: npx tauri build --bundles ${{ matrix.bundles }}
 
+      - name: Verify macOS bundle signature and DMG
+        if: matrix.os == 'macos-latest'
+        run: |
+          set -euo pipefail
+          app_path="tauri/src-tauri/target/release/bundle/macos/EyeCare.app"
+          dmg_path="$(ls tauri/src-tauri/target/release/bundle/dmg/*.dmg | head -n 1)"
+
+          echo "Verifying built app bundle: $app_path"
+          codesign --verify --deep --strict --verbose=2 "$app_path"
+          codesign -dv --verbose=2 "$app_path" 2>&1
+
+          mount_point="$(mktemp -d)"
+          install_root="$(mktemp -d)"
+          device=""
+          cleanup() {
+            if [[ -n "$device" ]]; then
+              hdiutil detach "$device" -force -quiet || true
+            fi
+            rmdir "$mount_point" 2>/dev/null || true
+            rm -rf "$install_root" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          echo "Verifying DMG payload: $dmg_path"
+          attach_output="$(hdiutil attach "$dmg_path" -nobrowse -readonly -mountpoint "$mount_point")"
+          device="$(printf '%s\n' "$attach_output" | awk '/Apple_HFS|Apple_APFS/ {print $1; exit}')"
+          test -n "$device"
+          test -d "$mount_point/EyeCare.app"
+          test -L "$mount_point/Applications"
+          apps_link="$(readlink "$mount_point/Applications")"
+          test "${apps_link%/}" = "/Applications"
+
+          copied_app="$install_root/EyeCare.app"
+          cp -R "$mount_point/EyeCare.app" "$copied_app"
+          plutil -lint "$copied_app/Contents/Info.plist"
+          file "$copied_app/Contents/MacOS/eyecare" | grep -q "arm64"
+          codesign --verify --deep --strict --verbose=2 "$copied_app"
+          codesign -dv --verbose=2 "$copied_app" 2>&1
+
       - name: Upload bundle artifact
         uses: actions/upload-artifact@v4
         with:

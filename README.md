@@ -11,7 +11,20 @@
 - **Windows x86_64**：`eyecare.exe`（便携版，约 3.5 MB，双击即用）或 NSIS 安装包
 - **macOS Apple Silicon**：`.dmg` 磁盘映像
 
-> 首次在 macOS 运行未公证构建时，请在 Finder 中右键应用选择“打开”。
+> **macOS 首次打开提示“EyeCare”已损坏，无法打开 / 移到废纸篓？**
+> 当前 CI 构建采用 ad-hoc 签名，尚未接入付费 Apple Developer ID 公证；浏览器下载后系统会附加隔离属性（`com.apple.quarantine`），在 macOS 15+（Sequoia）及更新版本上会直接弹出“已损坏”提示（右键“打开”可能不生效）。将 `EyeCare.app` 拖入 `/Applications` 后，在终端执行：
+>
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/EyeCare.app
+> ```
+>
+> 若使用旧版本构建仍提示已损坏，可同时补充一次本地 ad-hoc 重签名：
+>
+> ```bash
+> codesign --force --deep --sign - /Applications/EyeCare.app
+> ```
+>
+> （也可尝试在 **系统设置 → 隐私与安全性** 中点击“仍要打开”。）
 
 ## v2.0.0 核心特性
 
